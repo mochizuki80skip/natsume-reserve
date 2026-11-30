@@ -17,6 +17,7 @@ interface Entry {
   name: string; description: string; showInsurance: boolean; presetKind: string; from: string; to: string; memo: string;
   reservations: number; resNew?: number; resExisting?: number; kartes: number; continued?: number;
   came?: { visited: number; visitedNew: number; upcoming: number; unchecked: number; cancelled: number };
+  byStore?: Record<string, { res: number; resNew: number; came: number; cameNew: number }>;
 }
 interface Resp { rows: Entry[]; insurance: Ins[]; stores: StoreLite[]; triggers: string[]; details?: Record<string, string[] | null>; detailRequired?: string[] }
 
@@ -279,8 +280,39 @@ function TrigGroup({ trig, list, closed, onToggle, children }: { trig: string; l
   );
 }
 
+/** 店舗別の数（WEB 予約・新規・来院・来院した新規）。数の多い店舗から */
+function ByStore({ c, stores }: { c: Entry; stores: StoreLite[] }) {
+  const by = c.byStore ?? {};
+  const order = new Map(stores.map((s, i) => [s.code, i]));
+  const name = new Map(stores.map((s) => [s.code, s.name]));
+  const list = Object.entries(by).sort((a, b) => b[1].cameNew - a[1].cameNew || b[1].res - a[1].res || (order.get(a[0]) ?? 999) - (order.get(b[0]) ?? 999));
+  if (list.length === 0) return <p className="my-1 rounded bg-slate-50 px-3 py-1 text-xs text-slate-500">まだこの URL・QR からの WEB 予約はありません</p>;
+  const tot = list.reduce((a, [, x]) => ({ res: a.res + x.res, resNew: a.resNew + x.resNew, came: a.came + x.came, cameNew: a.cameNew + x.cameNew }), { res: 0, resNew: 0, came: 0, cameNew: 0 });
+  return (
+    <div className="my-1 rounded bg-slate-50 p-2">
+      <table className="text-xs" aria-label={`${c.label} の店舗別`}>
+        <thead><tr className="text-left text-slate-500"><th className="pr-4">店舗</th><th className="pr-4 text-right">WEB 予約</th><th className="pr-4 text-right">うち新規</th><th className="pr-4 text-right">来院</th><th className="pr-4 text-right">来院した新規</th></tr></thead>
+        <tbody>
+          {list.map(([code, x]) => (
+            <tr key={code} className="border-t" aria-label={`店舗 ${name.get(code) ?? code}`}>
+              <td className="pr-4">{name.get(code) ?? code}</td>
+              <td className="pr-4 text-right tabular-nums">{x.res}</td>
+              <td className="pr-4 text-right tabular-nums">{x.resNew}</td>
+              <td className="pr-4 text-right tabular-nums">{x.came}</td>
+              <td className="pr-4 text-right font-bold tabular-nums">{x.cameNew}</td>
+            </tr>
+          ))}
+          <tr className="border-t-2 font-bold"><td className="pr-4">合計</td><td className="pr-4 text-right tabular-nums">{tot.res}</td><td className="pr-4 text-right tabular-nums">{tot.resNew}</td><td className="pr-4 text-right tabular-nums">{tot.came}</td><td className="pr-4 text-right tabular-nums">{tot.cameNew}</td></tr>
+        </tbody>
+      </table>
+      <p className="mt-1 text-[11px] text-slate-500">WEB 予約は取消を除いた件数。新規＝はじめて（ケガ・痛み・交通事故）。来院は予約表の来院チェック。</p>
+    </div>
+  );
+}
+
 function Row({ c, data, onEdit, onMsg, reload }: { c: Entry; data: Resp; onEdit: () => void; onMsg: (m: string) => void; reload: () => void }) {
   const [open, setOpen] = useState(false);
+  const [openStores, setOpenStores] = useState(false);
   const nameOf = new Map(data.stores.map((s) => [s.code, s.name]));
   async function toggle() {
     const { ok } = await send('PUT', '/api/admin/hq/campaigns', { id: c.id, active: !c.active });
@@ -317,11 +349,13 @@ function Row({ c, data, onEdit, onMsg, reload }: { c: Entry; data: Resp; onEdit:
         <td className="py-1 pr-2 text-right tabular-nums">{c.kartes ? <>{c.continued ?? 0}<span className="block text-[11px] text-slate-500">{Math.round(((c.continued ?? 0) / c.kartes) * 100)}%</span></> : '－'}</td>
         <td className="whitespace-nowrap py-1 text-xs">
           <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="mr-2 rounded border-2 border-brand px-2 font-bold text-brand-dark">{open ? '▲ URL・QR' : '▼ URL・QR'}</button>
+          <button type="button" onClick={() => setOpenStores(!openStores)} aria-expanded={openStores} className="mr-2 rounded border px-2 font-bold">{openStores ? '▲ 店舗別' : '▼ 店舗別'}</button>
           <button type="button" onClick={onEdit} className="mr-2 underline">直す</button>
           {c.hasContent && <button type="button" onClick={toggle} className="mr-2 underline">{c.active ? 'キャンペーンを止める' : 'キャンペーンを再開'}</button>}
           {!c.story && <button type="button" onClick={remove} className="text-red-700 underline">消す</button>}
         </td>
       </tr>
+      {openStores && <tr><td colSpan={9}><ByStore c={c} stores={data.stores} /></td></tr>}
       {open && <tr><td colSpan={9}><EntryUrls c={c} stores={data.stores} onMsg={onMsg} /></td></tr>}
     </>
   );

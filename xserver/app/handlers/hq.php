@@ -507,7 +507,8 @@ function hq_notify_name_put(): never
 function hq_campaigns_get(): never
 {
     Auth::requireHq();
-    $rows = array_map(function ($c) {
+    $storeCode = array_column(Db::all('SELECT id, code FROM store'), 'code', 'id');
+    $rows = array_map(function ($c) use ($storeCode) {
         // WEB 予約の件数（新規＝はじめて・交通事故／既存＝通院中・1ヶ月以上ぶり）
         $byKind = [];
         foreach (Db::all('SELECT kind, COUNT(*) AS n FROM reservation WHERE campaign LIKE ? GROUP BY kind', ['%"id":"' . $c['id'] . '"%']) as $r) $byKind[$r['kind']] = (int)$r['n'];
@@ -516,8 +517,19 @@ function hq_campaigns_get(): never
         // 実際に来院したか（予約表の来院チェック）：来院・これからの予約・来院チェックなし（過ぎた日）・取消
         $today = Time::nowJst()['date'];
         $came = ['visited' => 0, 'visitedNew' => 0, 'upcoming' => 0, 'unchecked' => 0, 'cancelled' => 0];
-        foreach (Db::all('SELECT kind, status, visited, date FROM reservation WHERE campaign LIKE ?', ['%"id":"' . $c['id'] . '"%']) as $r) {
-            if ((int)$r['visited']) { $came['visited']++; if ($r['kind'] === 'NEW' || $r['kind'] === 'ACCIDENT') $came['visitedNew']++; }
+        // 店舗別：WEB 予約（取消を除く）・そのうち新規・来院・来院した新規
+        $byStore = [];
+        foreach (Db::all('SELECT storeId, kind, status, visited, date FROM reservation WHERE campaign LIKE ?', ['%"id":"' . $c['id'] . '"%']) as $r) {
+            $isNew = $r['kind'] === 'NEW' || $r['kind'] === 'ACCIDENT';
+            $sc = $storeCode[$r['storeId']] ?? '';
+            if ($sc !== '') {
+                $b = &$byStore[$sc];
+                $b ??= ['res' => 0, 'resNew' => 0, 'came' => 0, 'cameNew' => 0];
+                if ($r['status'] !== 'CANCELLED') { $b['res']++; if ($isNew) $b['resNew']++; }
+                if ((int)$r['visited']) { $b['came']++; if ($isNew) $b['cameNew']++; }
+                unset($b);
+            }
+            if ((int)$r['visited']) { $came['visited']++; if ($isNew) $came['visitedNew']++; }
             elseif ($r['status'] === 'CANCELLED') $came['cancelled']++;
             elseif ($r['date'] >= $today) $came['upcoming']++;
             else $came['unchecked']++;
@@ -536,7 +548,7 @@ function hq_campaigns_get(): never
             'hasContent' => (bool)(int)$c['hasContent'], 'active' => (bool)(int)$c['active'],
             'name' => $c['name'], 'description' => (string)($c['description'] ?? ''), 'showInsurance' => (bool)(int)$c['showInsurance'],
             'presetKind' => $c['presetKind'], 'from' => $c['fromDate'], 'to' => $c['toDate'], 'memo' => (string)($c['storeMemo'] ?? ''),
-            'reservations' => $res, 'resNew' => $resNew, 'resExisting' => $res - $resNew, 'kartes' => $kar, 'continued' => $cont, 'came' => $came,
+            'reservations' => $res, 'resNew' => $resNew, 'resExisting' => $res - $resNew, 'kartes' => $kar, 'continued' => $cont, 'came' => $came, 'byStore' => (object)$byStore,
         ];
     }, Db::all('SELECT * FROM campaign WHERE code IS NOT NULL ORDER BY createdAt ASC, id ASC'));
     // きっかけ：新患継続率のきっかけの選択肢から（内訳つきのもの＝紹介他事業・キャンペーン・イベント・業者紹介は使わない）

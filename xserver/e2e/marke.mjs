@@ -61,6 +61,8 @@ const u = (await api(hq, 'GET', `/api/admin/marke/urls?fy=${fy}`))[1].urls.find(
 ok('URL・QR の月別：WEB 予約・新規・来院・来院した新規', JSON.stringify(u?.months?.[ym]) === JSON.stringify({ res: 4, resNew: 3, came: 3, cameNew: 2 }), JSON.stringify(u?.months));
 const u1 = (await api(hq, 'GET', `/api/admin/marke/urls?fy=${fy}&store=S001`))[1].urls.find((x) => x.id === camp.id);
 ok('店舗を選ぶとその店舗の分だけ', u1?.months?.[ym]?.cameNew === 1);
+const bs = (await api(hq, 'GET', '/api/admin/hq/campaigns'))[1].rows.find((r) => r.id === camp.id).byStore;
+ok('URL・QR の一覧：店舗別の数（取消は除く）', JSON.stringify(bs?.S001) === JSON.stringify({ res: 3, resNew: 2, came: 2, cameNew: 1 }) && JSON.stringify(bs?.S002) === JSON.stringify({ res: 1, resNew: 1, came: 1, cameNew: 1 }), JSON.stringify(bs));
 
 // ---------- 管轄MG：全体・エリア・店舗で見られる。配分は管轄の店舗だけ ----------
 await api(hq, 'PUT', '/api/admin/hq/areas', { areas: [{ name: '見本東エリア', stores: ['S002'] }, { name: '見本西エリア', stores: ['S001'] }] });
@@ -88,6 +90,11 @@ ok('きっかけを押すと内訳', (await hq.getByLabel('きっかけの内訳
 await hq.getByRole('tab', { name: '③ URL・QR の月別' }).click(); await hq.waitForSelector('table[aria-label="URL・QR の月別"]');
 ok('URL・QR の月別の表', (await hq.locator('table[aria-label="URL・QR の月別"]').innerText()).includes('見本 マーケチラシ'));
 await hq.screenshot({ path: new URL('./', import.meta.url).pathname + 'out-marke.png', fullPage: true });
+await hq.goto(`${B}/admin/hq`); await hq.waitForLoadState('networkidle');
+const urow = hq.getByRole('region', { name: 'WEB 予約の URL・QR' }).getByLabel('URL 見本 マーケチラシ');
+await urow.getByRole('button', { name: '▼ 店舗別' }).click();
+const bst = hq.getByLabel('見本 マーケチラシ の店舗別');
+ok('URL・QR の一覧：「店舗別」で店舗ごとの表が出る', (await bst.getByLabel(/^店舗 /).count()) === 2 && (await bst.innerText()).includes('合計'), await bst.innerText());
 ok('画面のエラーなし', errs.length === 0, errs.join(' / '));
 sql("DELETE FROM reservation WHERE id LIKE 'mkr%'");
 await br.close();

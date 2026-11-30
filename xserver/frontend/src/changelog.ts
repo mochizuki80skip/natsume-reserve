@@ -5,6 +5,12 @@ export interface ChangeEntry { id: number; date: string; title: string; audience
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    id: 165, date: '2026-11-30', title: 'URL・QR ごとの店舗別の数', audience: ['本部'],
+    items: [
+      '本部の「WEB 予約の URL・QR」の一覧で、各 URL の「▼ 店舗別」を押すと、その URL から入った WEB 予約・うち新規・来院・来院した新規を店舗ごとに見られるようにしました（来院した新規の多い店舗から並びます）。',
+    ],
+  },
+  {
     id: 164, date: '2026-11-28', title: '患者様の WEB 予約：共用の端末での個人情報の守り', audience: ['店舗', '本部'],
     items: [
       '予約の完了画面の「次回のために、この端末にお名前・電話番号・診察券番号を覚えておく」を、はじめはチェックなしにしました（覚えたい方だけが入れます。前に覚えた方はそのまま）。',
