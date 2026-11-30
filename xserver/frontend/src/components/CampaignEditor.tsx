@@ -285,27 +285,29 @@ function ByStore({ c, stores }: { c: Entry; stores: StoreLite[] }) {
   const by = c.byStore ?? {};
   const order = new Map(stores.map((s, i) => [s.code, i]));
   const name = new Map(stores.map((s) => [s.code, s.name]));
-  const list = Object.entries(by).sort((a, b) => b[1].cameNew - a[1].cameNew || b[1].res - a[1].res || (order.get(a[0]) ?? 999) - (order.get(b[0]) ?? 999));
+  const list = Object.entries(by).sort((a, b) => b[1].cameNew - a[1].cameNew || b[1].came - a[1].came || b[1].res - a[1].res || (order.get(a[0]) ?? 999) - (order.get(b[0]) ?? 999));
   if (list.length === 0) return <p className="my-1 rounded bg-slate-50 px-3 py-1 text-xs text-slate-500">まだこの URL・QR からの WEB 予約はありません</p>;
   const tot = list.reduce((a, [, x]) => ({ res: a.res + x.res, resNew: a.resNew + x.resNew, came: a.came + x.came, cameNew: a.cameNew + x.cameNew }), { res: 0, resNew: 0, came: 0, cameNew: 0 });
   return (
     <div className="my-1 rounded bg-slate-50 p-2">
       <table className="text-xs" aria-label={`${c.label} の店舗別`}>
-        <thead><tr className="text-left text-slate-500"><th className="pr-4">店舗</th><th className="pr-4 text-right">WEB 予約</th><th className="pr-4 text-right">うち新規</th><th className="pr-4 text-right">来院</th><th className="pr-4 text-right">来院した新規</th></tr></thead>
+        <thead><tr className="text-left text-slate-500"><th className="pr-4">店舗</th><th className="pr-4 text-right">WEB 予約</th><th className="pr-4 text-right">うち新規</th><th className="pr-4 text-right">うち既存</th><th className="pr-4 text-right">来院</th><th className="pr-4 text-right">来院した新規</th><th className="pr-4 text-right">来院した既存</th></tr></thead>
         <tbody>
           {list.map(([code, x]) => (
             <tr key={code} className="border-t" aria-label={`店舗 ${name.get(code) ?? code}`}>
               <td className="pr-4">{name.get(code) ?? code}</td>
               <td className="pr-4 text-right tabular-nums">{x.res}</td>
               <td className="pr-4 text-right tabular-nums">{x.resNew}</td>
+              <td className="pr-4 text-right tabular-nums" aria-label="うち既存">{x.res - x.resNew}</td>
               <td className="pr-4 text-right tabular-nums">{x.came}</td>
               <td className="pr-4 text-right font-bold tabular-nums">{x.cameNew}</td>
+              <td className="pr-4 text-right font-bold tabular-nums" aria-label="来院した既存">{x.came - x.cameNew}</td>
             </tr>
           ))}
-          <tr className="border-t-2 font-bold"><td className="pr-4">合計</td><td className="pr-4 text-right tabular-nums">{tot.res}</td><td className="pr-4 text-right tabular-nums">{tot.resNew}</td><td className="pr-4 text-right tabular-nums">{tot.came}</td><td className="pr-4 text-right tabular-nums">{tot.cameNew}</td></tr>
+          <tr className="border-t-2 font-bold"><td className="pr-4">合計</td><td className="pr-4 text-right tabular-nums">{tot.res}</td><td className="pr-4 text-right tabular-nums">{tot.resNew}</td><td className="pr-4 text-right tabular-nums">{tot.res - tot.resNew}</td><td className="pr-4 text-right tabular-nums">{tot.came}</td><td className="pr-4 text-right tabular-nums">{tot.cameNew}</td><td className="pr-4 text-right tabular-nums">{tot.came - tot.cameNew}</td></tr>
         </tbody>
       </table>
-      <p className="mt-1 text-[11px] text-slate-500">WEB 予約は取消を除いた件数。新規＝はじめて（ケガ・痛み・交通事故）。来院は予約表の来院チェック。</p>
+      <p className="mt-1 text-[11px] text-slate-500">WEB 予約は取消を除いた件数。新規＝はじめて（ケガ・痛み・交通事故）、既存＝通院中・1ヶ月以上ぶり。来院は予約表の来院チェック。</p>
     </div>
   );
 }

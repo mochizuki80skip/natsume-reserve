@@ -5,6 +5,12 @@ export interface ChangeEntry { id: number; date: string; title: string; audience
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    id: 166, date: '2026-11-30', title: 'URL・QR の店舗別に既存の数', audience: ['本部'],
+    items: [
+      '本部の「WEB 予約の URL・QR」の「▼ 店舗別」に、既存（通院中・1ヶ月以上ぶり）の数を足しました。WEB 予約の「うち既存」と「来院した既存」が店舗ごとに出ます。',
+    ],
+  },
+  {
     id: 165, date: '2026-11-30', title: 'URL・QR ごとの店舗別の数', audience: ['本部'],
     items: [
       '本部の「WEB 予約の URL・QR」の一覧で、各 URL の「▼ 店舗別」を押すと、その URL から入った WEB 予約・うち新規・来院・来院した新規を店舗ごとに見られるようにしました（来院した新規の多い店舗から並びます）。',

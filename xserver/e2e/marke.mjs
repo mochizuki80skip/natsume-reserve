@@ -95,6 +95,8 @@ const urow = hq.getByRole('region', { name: 'WEB 予約の URL・QR' }).getByLab
 await urow.getByRole('button', { name: '▼ 店舗別' }).click();
 const bst = hq.getByLabel('見本 マーケチラシ の店舗別');
 ok('URL・QR の一覧：「店舗別」で店舗ごとの表が出る', (await bst.getByLabel(/^店舗 /).count()) === 2 && (await bst.innerText()).includes('合計'), await bst.innerText());
+const s1row = bst.getByLabel(/^店舗 /).first();
+ok('URL・QR の一覧：店舗別に既存の数も出る（S001：予約の既存 1・来院した既存 1）', (await s1row.getByLabel('うち既存').innerText()) === '1' && (await s1row.getByLabel('来院した既存').innerText()) === '1');
 ok('画面のエラーなし', errs.length === 0, errs.join(' / '));
 sql("DELETE FROM reservation WHERE id LIKE 'mkr%'");
 await br.close();
