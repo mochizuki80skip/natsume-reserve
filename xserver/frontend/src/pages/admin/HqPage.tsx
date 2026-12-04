@@ -11,6 +11,7 @@ import ClosureBulkEditor from '@/components/ClosureBulkEditor';
 import SpecialBulkEditor from '@/components/SpecialBulkEditor';
 import JibaiNotifyEditor from '@/components/JibaiNotifyEditor';
 import SetupCheck from '@/components/SetupCheck';
+import WebStopEditor from '@/components/WebStopEditor';
 import Fold from '@/components/Fold';
 import { useAdmin } from './Layout';
 
@@ -30,6 +31,7 @@ export default function HqPage() {
   return (
     <>
       <HqClient key={data.stores.map((s) => `${s.code}:${s.name}:${s.active}`).join(',')} stores={data.stores} areas={data.areas ?? []} setting={data.setting} onRefresh={() => { reload(); refreshMe(); }} />
+      <Fold id="webStop" title="WEB予約の停止"><WebStopEditor /></Fold>
       <Fold id="setup" title="WEB予約の設定チェック"><SetupCheck /></Fold>
       <Fold id="closure" title="臨時休業（まとめて）"><ClosureBulkEditor /></Fold>
       <Fold id="special" title="特別な営業日"><SpecialBulkEditor /></Fold>

@@ -18,7 +18,9 @@ function pub_store(array $p): never
     $today = Time::nowJst()['date'];
     $e = Campaign::entryOf(Http::query('via'), Http::query('ref'), Http::query('c'));
     $show = Campaign::showing($e, (string)$ctx['store']['code'], $today);
-    Http::json(['code' => $ctx['store']['code'], 'name' => $ctx['store']['name'], 'phone' => $ctx['store']['phone'], 'smsEnabled' => Sms::enabled(), 'jibaiOnly' => (bool)(int)($ctx['store']['jibaiOnly'] ?? 0), 'closures' => PublicApi::closures($ctx['store'], $today), 'consultLineUrl' => Settings::global()['consultLineUrl'],
+    // WEB 予約を止めているときは、停止のお知らせ・この店舗の受付時間（患者様のページは電話番号のボタンを出す）
+    $stop = WebStop::stopped((string)$ctx['store']['code']) ? WebStop::forCustomer() + ['hours' => pub_store_hours($ctx['store'], $ctx['setting'], $today)] : null;
+    Http::json(['webStop' => $stop, 'code' => $ctx['store']['code'], 'name' => $ctx['store']['name'], 'phone' => $ctx['store']['phone'], 'smsEnabled' => Sms::enabled(), 'jibaiOnly' => (bool)(int)($ctx['store']['jibaiOnly'] ?? 0), 'closures' => PublicApi::closures($ctx['store'], $today), 'consultLineUrl' => Settings::global()['consultLineUrl'],
         'campaign' => $show ? Campaign::forCustomer(Campaign::snapshot($e, (string)$ctx['store']['code'], $today), (string)$e['presetKind']) : null,
         // URL で決めた、はじめから選ぶ来院区分（キャンペーンなしの URL でも）
         'presetKind' => Campaign::presetKindFor($e, (string)$ctx['store']['code'], $today)]);
@@ -57,6 +59,7 @@ function pub_reserve(array $p): never
     $ctx = pub_load_store($p[1]);
     $store = $ctx['store'];
     $setting = $ctx['setting'];
+    pub_require_open($store);
     Http::requireJson();
     $b = Http::body();
     $kind = $b['kind'] ?? '';
@@ -168,6 +171,7 @@ function pub_reserve_group(array $p): never
     $ctx = pub_load_store($p[1]);
     $store = $ctx['store'];
     $setting = $ctx['setting'];
+    pub_require_open($store);
     Http::requireJson();
     $list = is_array($b['people'] ?? null) ? array_values($b['people']) : [];
     if (count($list) < 2 || count($list) > 4) Http::error('ご予約の人数は 2〜4 名です', 400);
@@ -308,7 +312,9 @@ function pub_stores(): never
     $setting = Settings::global();
     // 公開前でも、本部でログインしている人は ?preview=1 で見られる（入力した内容の確認用）
     $preview = Http::query('preview') === '1' && (Auth::session()['role'] ?? '') === 'hq';
-    if (!$setting['storesPageOpen'] && !$preview) Http::json(['open' => false]);
+    // 全店の WEB 予約を止めているときは、公開前でも停止のお知らせと店舗の電話番号を出す
+    $stopAll = WebStop::allStopped();
+    if (!$setting['storesPageOpen'] && !$preview && !$stopAll) Http::json(['open' => false]);
     $today = Time::nowJst()['date'];
     $areaOf = [];
     $areaOrder = [];
@@ -327,17 +333,31 @@ function pub_stores(): never
             'code' => $st['code'], 'name' => $st['name'], 'phone' => $st['phone'], 'address' => (string)($row['address'] ?? ''),
             'lat' => $row['lat'] !== null ? (float)$row['lat'] : null, 'lng' => $row['lng'] !== null ? (float)$row['lng'] : null,
             'area' => $areaOf[$st['code']] ?? '', 'city' => (string)($row['pageCity'] ?? ''), 'quiet' => pub_quiet_times($st, $setting, $today), 'closures' => PublicApi::closures($st, $today),
+            'stopped' => WebStop::stopped($st['code']), 'storeHours' => WebStop::stopped($st['code']) ? pub_store_hours($st, $setting, $today) : null,
         ];
     }
-    Http::json(['open' => true, 'today' => $today, 'hours' => pub_hours_summary($setting, $today), 'areas' => $areaOrder, 'stores' => $stores, 'consultLineUrl' => $setting['consultLineUrl'],
+    $anyStop = array_filter($stores, fn($s) => $s['stopped']);
+    Http::json(['open' => true, 'webStop' => $anyStop ? WebStop::forCustomer() : null, 'today' => $today, 'hours' => pub_hours_summary($setting, $today), 'areas' => $areaOrder, 'stores' => $stores, 'consultLineUrl' => $setting['consultLineUrl'],
         'campaign' => Campaign::showing($entry, null, $today) ? Campaign::forCustomer(Campaign::snapshot($entry, null, $today)) : null,
         'gift' => $entry !== null && Campaign::badgeOf($entry) === Campaign::GIFT]);
 }
 
-/** 全店共通の営業時間の表示（同じ時間の曜日をまとめる）と休診日 */
-function pub_hours_summary(array $setting, string $date): array
+/** WEB 予約を止めている店舗には予約を受けない */
+function pub_require_open(array $store): void
 {
-    $cfg = Hours::parseHoursConfig($setting['hours'] ?? null) ?? Hours::defaultHours();
+    if (WebStop::stopped((string)$store['code'])) Http::error('現在、WEB予約を停止しています。ご予約は店舗へ直接お電話をお願いいたします。', 403);
+}
+
+/** この店舗の受付時間（店舗だけの営業時間があればそちら） */
+function pub_store_hours(array $store, array $setting, string $date): array
+{
+    return pub_hours_summary($setting, $date, Settings::hoursForStore($store, $setting, $date));
+}
+
+/** 全店共通の営業時間の表示（同じ時間の曜日をまとめる）と休診日 */
+function pub_hours_summary(array $setting, string $date, ?array $cfg = null): array
+{
+    $cfg ??= Hours::parseHoursConfig($setting['hours'] ?? null) ?? Hours::defaultHours();
     $p = Hours::periodForDate($cfg, $date) ?? ['byWeekday' => []];
     $ja = ['日', '月', '火', '水', '木', '金', '土'];
     $groups = [];

@@ -18,6 +18,12 @@ CREATE TABLE IF NOT EXISTS `global_setting` (
   `lineToken` VARCHAR(400) NOT NULL DEFAULT '',      -- 新自の通知を送る LINE 公式アカウントのチャネルアクセストークン（画面には出さない）
   `lineSecret` VARCHAR(100) NOT NULL DEFAULT '',     -- 同じくチャネルシークレット（Webhook の署名の確認）
   `insuranceTable` TEXT NULL, -- 保険のご負担の目安（[{label, amount}]。全部のキャンペーンで共通。空＝はじめの目安）
+  `webStopOn` TINYINT(1) NOT NULL DEFAULT 0,          -- WEB 予約を止めている（患者様のページに停止のお知らせと店舗の電話番号を出す）
+  `webStopScope` VARCHAR(10) NOT NULL DEFAULT 'all',  -- all＝全店／stores＝webStopStores の店舗だけ
+  `webStopStores` TEXT NULL,                          -- 止める店舗（店舗コードを , で区切る）
+  `webStopReason` VARCHAR(60) NOT NULL DEFAULT '',    -- 「現在、〇〇のため WEB 予約を停止中です」の〇〇
+  `webStopMessage` VARCHAR(400) NOT NULL DEFAULT '',  -- お知らせの文（空＝はじめの文）
+  `webStopUntil` DATETIME NULL,                       -- 再開の日時（日本時間。過ぎたら自動で再開。空＝手で再開するまで）
   `notifyName` VARCHAR(10) NOT NULL DEFAULT 'full', -- 新自・新三の通知に出す患者様：none／karte（カルテNo）／surname（名字＋カルテNo）／full（予約表のとおりの氏名＋カルテNo）
   `updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)

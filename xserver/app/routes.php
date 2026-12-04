@@ -96,6 +96,8 @@ function route_table(): array
         ['POST', '#^/api/admin/hq/stores$#', 'hq_stores_post'],
         ['PUT', '#^/api/admin/hq/stores$#', 'hq_stores_put'],
         ['PUT', '#^/api/admin/hq/stores-page$#', 'hq_stores_page_put'],
+        ['GET', '#^/api/admin/hq/web-stop$#', 'hq_web_stop_get'],
+        ['PUT', '#^/api/admin/hq/web-stop$#', 'hq_web_stop_put'],
         ['GET', '#^/api/admin/hq/jibai-notify$#', 'hq_jibai_notify_get'],
         ['PUT', '#^/api/admin/hq/jibai-notify$#', 'hq_jibai_notify_put'],
         ['POST', '#^/api/admin/hq/jibai-notify/test$#', 'hq_jibai_notify_test'],

@@ -5,7 +5,7 @@ declare(strict_types=1);
 final class Migrate
 {
     /** この数字を上げたら run() に処理を足す */
-    private const VERSION = 76;
+    private const VERSION = 77;
     public const API_KEY_DDL = "CREATE TABLE IF NOT EXISTS `api_key` (
   `id` VARCHAR(32) NOT NULL,
   `name` VARCHAR(40) NOT NULL,
@@ -537,6 +537,19 @@ SQL);
             if ($ver < 76) {
                 // マーケ：店舗ごと・月ごとの広告費の配分
                 $pdo->exec(self::MARKE_BUDGET_DDL);
+            }
+            if ($ver < 77) {
+                // WEB 予約の一時停止（全店・店舗を選んで。再開の日時で自動で再開）
+                foreach ([
+                    'webStopOn' => 'TINYINT(1) NOT NULL DEFAULT 0',
+                    'webStopScope' => "VARCHAR(10) NOT NULL DEFAULT 'all'",
+                    'webStopStores' => 'TEXT NULL',
+                    'webStopReason' => "VARCHAR(60) NOT NULL DEFAULT ''",
+                    'webStopMessage' => "VARCHAR(400) NOT NULL DEFAULT ''",
+                    'webStopUntil' => 'DATETIME NULL',
+                ] as $col => $def) {
+                    if (!self::hasColumn($pdo, 'global_setting', $col)) $pdo->exec("ALTER TABLE `global_setting` ADD COLUMN `$col` $def");
+                }
             }
             $st = $pdo->prepare("REPLACE INTO app_meta (k, v) VALUES ('schema', ?)");
             $st->execute([self::VERSION]);

@@ -6,6 +6,10 @@ RewriteEngine On
 RewriteBase /
 # ここで RewriteEngine On としているので、親フォルダ（WordPress の public_html）の書き換え規則は引き継がれない
 
+# http で開かれたら https へ（親フォルダの https への転送は、上の RewriteEngine On で引き継がれないため、ここでも行う）
+RewriteCond %{HTTPS} !=on [NC]
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
 # app フォルダを public_html の中に置いた場合でも外から読めないようにする
 RewriteRule ^app/ - [F,L]
 

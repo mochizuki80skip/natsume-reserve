@@ -13,11 +13,13 @@ import { useFetch } from '@/lib/api';
 import CampaignBox, { type PublicCampaign } from '@/components/CampaignBox';
 import { WEEKDAY_JA, weekdayOf } from '@/lib/time';
 import { closureBadge, type Closure } from '@/lib/closure';
+import WebStopNotice from '@/components/WebStopNotice';
+import { telHref, type StoreHours, type WebStopInfo } from '@/lib/webStop';
 
 const SKY = '#1eb4ec';
 interface Quiet { date: string; isToday: boolean; closedToday: boolean; am: string | null; pm: string | null }
-interface StoreItem { code: string; name: string; phone: string; address: string; lat: number | null; lng: number | null; area: string; city?: string; quiet: Quiet | null; closures?: Closure[] }
-interface Resp { open: boolean; today?: string; hours?: { rows: { days: string; text: string }[]; closed: string }; areas?: string[]; stores?: StoreItem[]; consultLineUrl?: string; campaign?: PublicCampaign | null; gift?: boolean }
+interface StoreItem { code: string; name: string; phone: string; address: string; lat: number | null; lng: number | null; area: string; city?: string; quiet: Quiet | null; closures?: Closure[]; stopped?: boolean; storeHours?: StoreHours | null }
+interface Resp { open: boolean; today?: string; hours?: { rows: { days: string; text: string }[]; closed: string }; areas?: string[]; stores?: StoreItem[]; consultLineUrl?: string; campaign?: PublicCampaign | null; gift?: boolean; webStop?: WebStopInfo | null }
 
 /** 2 点間の距離（km） */
 function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
@@ -91,6 +93,8 @@ export default function Stores() {
     );
   }
   if (!data) return <main className="mx-auto max-w-md px-4 pt-10 text-sm text-slate-500">読み込み中…</main>;
+  // 全店の WEB 予約を止めているとき：停止のお知らせと、全店の電話番号・受付時間
+  if (data.webStop?.all) return <WebStopNotice info={data.webStop} stores={(data.stores ?? []).map((s) => ({ code: s.code, name: s.name, phone: s.phone, area: s.area, hours: s.storeHours }))} />;
 
   // 患者様に分かりやすいよう、エリアではなく住所の市・町で分ける（並びは本部の店舗一覧の順に、はじめて出てきた順）
   const today = data.today ?? '';
@@ -112,6 +116,11 @@ export default function Stores() {
           <p className="mb-1 rounded-md bg-orange-600 px-3 py-1.5 text-center text-[15px] font-bold text-white">🎁 {data.gift ? 'ギフトカードをお持ちの方へ' : 'キャンペーン実施中'}</p>
           <CampaignBox c={data.campaign} />
         </div>
+      )}
+      {data.webStop && (
+        <p className="mx-3 mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm leading-relaxed" role="note" aria-label="WEB予約の停止のお知らせ">
+          <b className="text-red-700">一部の店舗で{data.webStop.headline.replace(/^現在、/, '')}</b><br />{data.webStop.message}
+        </p>
       )}
       <ConsultLineBanner url={data.consultLineUrl ?? ''} className="mx-3 mt-3" onOpen={() => countLineClick('stores')} />
 
@@ -177,7 +186,9 @@ export default function Stores() {
                     )}
                   </div>
                   <div className="mt-2 grid grid-cols-[2fr_1fr_1fr] gap-1.5 text-sm">
-                    <a href={`/s/${encodeURIComponent(s.code)}${carry ? `?${carry}` : ''}`} className="rounded-lg bg-sky-700 px-2 py-2 text-center font-bold text-white no-underline">WEB 予約</a>
+                    {s.stopped
+                      ? <a href={telHref(s.phone)} aria-label={`WEB予約停止中・${s.name}に電話をかける`} className="rounded-lg bg-teal-700 px-2 py-1 text-center font-bold leading-tight text-white no-underline">📞 お電話で予約<span className="block text-[10px] font-normal">WEB予約は停止中</span></a>
+                      : <a href={`/s/${encodeURIComponent(s.code)}${carry ? `?${carry}` : ''}`} className="rounded-lg bg-sky-700 px-2 py-2 text-center font-bold text-white no-underline">WEB 予約</a>}
                     <a href={`tel:${s.phone.replace(/[^\d+]/g, '')}`} className="rounded-lg border border-sky-700 px-2 py-2 text-center font-bold text-sky-800 no-underline">電話</a>
                     {map ? <a href={map} target="_blank" rel="noreferrer" className="rounded-lg border px-2 py-2 text-center text-slate-700 no-underline">地図</a> : <span />}
                   </div>

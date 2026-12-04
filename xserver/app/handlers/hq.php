@@ -36,6 +36,55 @@ function hq_stores_page_put(): never
     Http::json(['ok' => true]);
 }
 
+/**
+ * WEB 予約の一時停止の設定と、システム全体を止めるときの案内ページを作るための材料
+ * （店舗の名前・電話番号・受付時間・エリア、今の .htaccess の中身）
+ */
+function hq_web_stop_get(): never
+{
+    Auth::requireHq();
+    $setting = Settings::global();
+    $today = Time::nowJst()['date'];
+    $areaOf = [];
+    foreach (Db::all('SELECT name, storeCodes FROM area ORDER BY sortOrder ASC, name ASC') as $a) foreach (array_filter(explode(',', (string)$a['storeCodes'])) as $c) $areaOf[$c] ??= $a['name'];
+    $stores = [];
+    foreach (Settings::pageSort(Settings::storesInOrder('active = 1 AND jibaiOnly = 0 AND hqOnly = 0', [], false)) as $row) {
+        $st = Settings::storeRow($row);
+        $stores[] = ['code' => $st['code'], 'name' => $st['name'], 'phone' => $st['phone'], 'area' => $areaOf[$st['code']] ?? '', 'hours' => pub_store_hours($st, $setting, $today)];
+    }
+    // 今の .htaccess（システム全体を止めるときは、この先頭に止める指定を足したものを使う）
+    $htaccess = '';
+    foreach ([dirname((string)($_SERVER['SCRIPT_FILENAME'] ?? '')) . '/.htaccess', dirname(__DIR__, 2) . '/.htaccess', dirname(__DIR__, 2) . '/public/.htaccess'] as $f) {
+        if (is_file($f) && is_readable($f)) { $htaccess = (string)file_get_contents($f); break; }
+    }
+    Http::json(['state' => WebStop::state(), 'defaultMessage' => WebStop::DEFAULT_MESSAGE, 'stores' => $stores, 'htaccess' => $htaccess, 'now' => substr(Time::nowJstDateTime(), 0, 16)]);
+}
+
+/** WEB 予約の一時停止を変える（{ on, all, stores: [店舗コード], reason, message, until: 'YYYY-MM-DD HH:MM'|null }） */
+function hq_web_stop_put(): never
+{
+    Auth::requireHq();
+    Http::requireJson();
+    $b = Http::body();
+    $on = Http::bool($b, 'on');
+    $all = ($b['all'] ?? true) !== false;
+    $codes = array_column(Settings::storesInOrder('active = 1 AND jibaiOnly = 0 AND hqOnly = 0', [], false), 'code');
+    $stores = array_values(array_unique(array_filter(array_map('strval', is_array($b['stores'] ?? null) ? $b['stores'] : []), fn($c) => in_array($c, $codes, true))));
+    if ($on && !$all && !$stores) Http::error('止める店舗を選んでください', 400);
+    $reason = trim((string)($b['reason'] ?? ''));
+    $message = trim((string)($b['message'] ?? ''));
+    if (mb_strlen($reason) > 40) Http::error('理由は 40 文字までにしてください', 400);
+    if (mb_strlen($message) > 300) Http::error('お知らせの文は 300 文字までにしてください', 400);
+    $until = trim(str_replace('T', ' ', (string)($b['until'] ?? '')));
+    if ($until === '') $until = null;
+    elseif (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/', $until) || !Time::isValidDate(substr($until, 0, 10)) || (int)substr($until, 11, 2) > 23 || (int)substr($until, 14, 2) > 59) Http::error('再開の日時が正しくありません', 400);
+    elseif ($on && $until <= substr(Time::nowJstDateTime(), 0, 16)) Http::error('再開の日時は、今より先にしてください', 400);
+    Settings::global();
+    Db::exec('UPDATE global_setting SET webStopOn = ?, webStopScope = ?, webStopStores = ?, webStopReason = ?, webStopMessage = ?, webStopUntil = ? WHERE id = 1',
+        [$on ? 1 : 0, $all ? 'all' : 'stores', implode(',', $stores), $reason, $message, $until === null ? null : $until . ':00']);
+    Http::json(['ok' => true]);
+}
+
 /** 紹介元（業者）の一覧：専用 QR の code・名前・止めているか・この QR から入った WEB 予約の数と初回カルテの数 */
 function hq_referrals_get(): never
 {

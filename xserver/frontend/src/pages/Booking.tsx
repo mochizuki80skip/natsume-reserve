@@ -5,8 +5,10 @@ import { useFetch } from '@/lib/api';
 import BookingApp from '@/components/BookingApp';
 import type { PublicCampaign } from '@/components/CampaignBox';
 import { countLineClick } from '@/components/ConsultLineBanner';
+import WebStopNotice from '@/components/WebStopNotice';
+import type { WebStopInfo } from '@/lib/webStop';
 
-interface StoreInfo { code: string; name: string; phone: string; smsEnabled: boolean; jibaiOnly?: boolean; closures?: Closure[]; consultLineUrl?: string; campaign?: PublicCampaign | null; presetKind?: string }
+interface StoreInfo { code: string; name: string; phone: string; smsEnabled: boolean; jibaiOnly?: boolean; closures?: Closure[]; consultLineUrl?: string; campaign?: PublicCampaign | null; presetKind?: string; webStop?: WebStopInfo | null }
 
 export default function Booking() {
   const { code = '' } = useParams();
@@ -26,6 +28,8 @@ export default function Booking() {
       </main>
     );
   }
+  // WEB 予約を止めているとき：停止のお知らせと、この店舗の電話番号・受付時間
+  if (data.webStop) return <WebStopNotice info={data.webStop} store={{ code: data.code, name: data.name, phone: data.phone, hours: data.webStop.hours }} />;
   const consult = data.consultLineUrl ?? '';
   const hasLine = /^https:\/\//.test(consult);
   return (
