@@ -29,7 +29,7 @@ for (const role of ['store', 'hq']) {
       ok(`${role} 翌月もタブの中`, await p.getByRole('tab', { name: /カレンダー/, selected: true }).isVisible() && await p.getByText('日付をクリックしたときの操作').isVisible());
       await p.getByRole('tab', { name: '店舗・スタッフ' }).click(); await p.waitForURL(/admin\/settings$/);
       ok(`${role} 店舗・スタッフのタブ`, await p.getByText('患者一覧').first().isVisible().catch(() => false) || (await p.textContent('main, body')).includes('スタッフ'));
-      if (role === 'hq') { await p.locator('summary', { hasText: '本部メニュー' }).click(); await p.getByRole('link', { name: '全店状況' }).click(); await p.waitForURL(/hq\/overview/); ok('hq 本部メニューから全店状況', true); }
+      if (role === 'hq') { await p.locator('header').getByRole('link', { name: /全店状況/ }).first().click(); await p.waitForURL(/hq\/overview/); ok('hq メニューから全店状況', true); }
     }
     await p.locator('header').screenshot({ path: `e2e/out-nav-${role}-${w}.png` });
   }

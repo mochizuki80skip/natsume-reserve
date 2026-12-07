@@ -11,7 +11,8 @@ const errs = []; p.on('pageerror', (e) => errs.push(e.message));
 const ok = (l, c, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'} ${l} ${x}`); if (!c) process.exitCode = 1; };
 await p.goto(B + '/admin/login/S001'); await p.fill('input[type=password]', 'password'); await p.click('button[type=submit]'); await p.waitForURL(/admin\/day/);
 const api = (m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
-const D = '2026-10-27';
+// 予約を探すは 30 日前からしか出ないため、2 週間以上先の火曜日を使う
+const D = (() => { const d = new Date(Date.now() + 9 * 3600e3 + 14 * 86400e3); d.setUTCDate(d.getUTCDate() + ((2 - d.getUTCDay() + 7) % 7)); return d.toISOString().slice(0, 10); })();
 const day = async () => (await api('GET', `/api/admin/day?date=${D}`))[1].data;
 const cellOf = (d, t, b) => d.cells.find((x) => x.time === t && x.bed === b);
 // 予約表のデータの電話番号は下 4 桁だけ（全部は記録を残して取り出す）
@@ -85,7 +86,7 @@ ok('WEB 予約も予約表の名前も出る', t.includes('WEB予約') && t.incl
 await p.screenshot({ path: O + 'find.png', clip: { x: 200, y: 0, width: 960, height: 520 } });
 await fd.getByLabel('氏名または診察券番号').fill('電話一郎'); await fd.getByRole('button', { name: '探す' }).click();
 await p.waitForTimeout(800);
-ok('氏名（スペースなしでも）で電話予約が出る', (await fd.textContent()).includes('電話予約') && (await fd.textContent()).includes('8888'));
+ok('氏名（スペースなしでも）で電話予約が出る', (await fd.textContent()).includes('電話予約') && (await fd.textContent()).includes('8888'), (await fd.textContent()).slice(0, 300));
 await fd.locator('tbody tr').first().click(); await p.waitForURL(new RegExp(`/admin/day/${D}`));
 ok('行を押すとその日の予約表へ', true);
 ok('画面のエラーなし', errs.length === 0, JSON.stringify(errs));
