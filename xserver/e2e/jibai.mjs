@@ -22,7 +22,7 @@ async function login(code, password) {
   await page.fill('input[autocomplete="username"]', code);
   await page.fill('input[type="password"]', password);
   await page.getByRole('button', { name: 'ログイン' }).click();
-  await page.waitForURL(/\/admin\/day\//, { timeout: 15000 });
+  await page.waitForURL(/\/admin\/(day|hq)\//, { timeout: 15000 }); // 本部はログイン後に全店状況が開く
 }
 
 // --- 店舗：読み取り → 保存 → 提出
@@ -149,7 +149,7 @@ if (process.env.SHOT_NO_YM) {
   await page.fill('input[autocomplete="username"]', 'S002');
   await page.fill('input[type="password"]', 'password');
   await page.getByRole('button', { name: 'ログイン' }).click();
-  await page.waitForURL(/\/admin\/day\//, { timeout: 15000 });
+  await page.waitForURL(/\/admin\/(day|hq)\//, { timeout: 15000 }); // 本部はログイン後に全店状況が開く
   await page.goto(`${BASE}/admin/jibai?ym=${ym}`);
   await page.waitForSelector('input[type="file"]', { state: 'attached' });
   await page.setInputFiles('input[type="file"]', process.env.SHOT_NO_YM);
