@@ -106,18 +106,13 @@ ok('ID を含むパスワードは作れない', (await api(hq, 'POST', '/api/ad
 sql('DROP TRIGGER IF EXISTS e2e_mc_ins; DROP TRIGGER IF EXISTS e2e_mc_upd');
 ok('決まりに合うパスワードで作れる', (await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'hqpv1', name: '見本 本部', password: 'Mihon-Honbu-2026', role: 'hq', canManage: false }))[0] === 200);
 ok('本部が決めたパスワードは「変更のお願い」', sql("SELECT mustChange FROM admin_account WHERE code='hqpv1'") === '1');
+// 依頼者の決定（2026-12-07）：変更の画面・帯は一旦止める（本部が一括で作り直すまで、今のパスワードのままログインできる）
 const hn = await login('', 'Mihon-Honbu-2026', 'hqpv1');
-await hn.waitForSelector('text=パスワードを変更してください');
-ok('本部の人は、変えるまでほかの画面を使えない', (await hn.getByRole('form', { name: 'パスワードの変更' }).count()) === 1 && (await hn.getByRole('link', { name: '本部設定' }).count()) === 0);
-const pf = hn.getByRole('form', { name: 'パスワードの変更' });
-await pf.getByLabel('今のパスワード').fill('Mihon-Honbu-2026'); await pf.getByLabel('新しいパスワード', { exact: true }).fill('short1'); await pf.getByLabel('新しいパスワード（もう一度）').fill('short1');
-await pf.getByRole('button', { name: '変更する' }).click(); await hn.waitForTimeout(500);
-ok('決まりに合わない新しいパスワードは断る', (await pf.innerText()).includes('12 文字以上'));
-await pf.getByLabel('新しいパスワード', { exact: true }).fill('Atarashii-Pass-77'); await pf.getByLabel('新しいパスワード（もう一度）').fill('Atarashii-Pass-77');
-await pf.getByRole('button', { name: '変更する' }).click(); await hn.waitForTimeout(1200);
-ok('変えるといつもの画面に戻る', sql("SELECT mustChange FROM admin_account WHERE code='hqpv1'") === '0' && (await hn.getByRole('form', { name: 'パスワードの変更' }).count()) === 0);
+await hn.waitForLoadState('networkidle');
+ok('本部の人も変更の画面は出ず、そのまま使える', (await hn.getByRole('form', { name: 'パスワードの変更' }).count()) === 0 && new URL(hn.url()).pathname.startsWith('/admin/hq'), hn.url());
 const sw = await login('S002', 'password');
-ok('店舗は見本のパスワード（password）だと帯で変更のお願い（画面は使える）', (await sw.getByRole('note', { name: 'パスワードの変更のお願い' }).count()) === 1 && (await sw.locator('table').count()) > 0);
+ok('店舗は見本のパスワード（password）でも帯は出ず、そのまま使える', (await sw.getByRole('note', { name: 'パスワードの変更のお願い' }).count()) === 0 && (await sw.locator('table').count()) > 0);
+ok('自分で変えるときは決まりに合わないと断る', (await api(sw, 'PATCH', '/api/admin/store', { current: 'password', next: 'short1' }))[1]?.error?.includes('12 文字以上'));
 sql("UPDATE admin_account SET mustChange = 0; CREATE TRIGGER e2e_mc_ins BEFORE INSERT ON admin_account FOR EACH ROW SET NEW.mustChange = 0; CREATE TRIGGER e2e_mc_upd BEFORE UPDATE ON admin_account FOR EACH ROW SET NEW.mustChange = 0");
 
 // ---------- 操作がないときのログアウト ----------

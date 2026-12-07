@@ -91,7 +91,7 @@ function adm_me(): never
         'stores' => $stores,
         'today' => Time::nowJst()['date'],
         // パスワードの変更のお願い（本部・管轄MG・経理は変えるまで使えない。店舗は案内だけ）と、操作がないときのログアウトの時間
-        'passwordChange' => (bool)(int)(Db::one('SELECT mustChange FROM admin_account WHERE id = ?', [$s['accountId']])['mustChange'] ?? 0),
+        'passwordChange' => Auth::FORCE_PASSWORD_CHANGE && (bool)(int)(Db::one('SELECT mustChange FROM admin_account WHERE id = ?', [$s['accountId']])['mustChange'] ?? 0),
         'idleMinutes' => intdiv(Auth::IDLE[$s['role']] ?? 1800, 60),
         // 個人情報の大量の出力・表示で止めた警告（本部だけ。直近 7 日）
         'accessAlerts' => $s['role'] === 'hq' ? AccessLog::recentAlerts() : 0,
