@@ -34,7 +34,9 @@ if (!preg_match('#^/(admin|api/admin|api/cron|install)#', $path) && substr_count
 } else {
     header('X-Frame-Options: SAMEORIGIN');
 }
-header("Content-Security-Policy: frame-ancestors $frame; object-src 'none'; base-uri 'self'");
+// 画面に読み込むプログラム・通信先を自分のサイトに限る（画面を書き換えて情報を送り出す攻撃を防ぐ）。
+// 住所から地図の位置を調べる国土地理院の API だけ外へつなぐ。スタイルは React の style 属性のため inline を許す
+header("Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://msearch.gsi.go.jp; form-action 'self'; frame-src 'self'; worker-src 'self' blob:; frame-ancestors $frame; object-src 'none'; base-uri 'self'");
 
 // 正式な URL（config.php の APP_URL）以外から開かれたら、正式な URL へ転送する。
 // 例：WordPress 側の https://hachimaru-80skip.com/yoyaku.hachimaru-80skip.com/ から開かれた場合
