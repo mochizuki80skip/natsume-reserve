@@ -37,7 +37,7 @@ await cp.goto(`${B}/s/S001`); await cp.waitForSelector('table.wk tbody tr', { ti
 await cp.getByRole('link', { name: '📅 ご予約の確認' }).click(); await cp.waitForURL(/\/my\?store=S001/);
 await cp.waitForSelector('text=ご予約中');
 const t = await cp.textContent('main');
-ok('一覧に日時・店舗・名前（フルネーム）', /月.*日.*〜/.test(t) && t.includes('サンプル本店') && t.includes(`確認 花子${sfx}`) && !t.includes('＊'), t.slice(0, 160));
+ok('一覧に日時・店舗・名前（一部を伏せて表示）', /月.*日.*〜/.test(t) && t.includes('サンプル本店') && t.includes('確認 花●') && !t.includes('＊'), t.slice(0, 160));
 ok('電話番号は出さない', !/070\d/.test(t));
 await cp.screenshot({ path: O + 'myres.png' });
 

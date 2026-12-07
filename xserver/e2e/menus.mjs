@@ -64,7 +64,7 @@ const [st] = await p.evaluate(async (d) => { const r = await fetch('/api/admin/c
 ok('氏名のないセルには付けられない', st === 404);
 // 本部がメニューを追加 → 店舗の帯に出る
 const hq = await br.newContext(); const hp = await hq.newPage();
-await hp.goto(`${B}/admin/login`); await hp.fill('input[autocomplete="username"]', 'HQ'); await hp.fill('input[type=password]', process.env.HQ_PASSWORD ?? 'hq-pass'); await hp.getByRole('button', { name: 'ログイン' }).click(); await hp.waitForURL(/admin\/day/);
+await hp.goto(`${B}/admin/login`); await hp.fill('input[autocomplete="username"]', 'HQ'); await hp.fill('input[type=password]', process.env.HQ_PASSWORD ?? 'hq-pass'); await hp.getByRole('button', { name: 'ログイン' }).click(); await hp.waitForURL((u) => !u.pathname.includes("/login"));
 const [hs] = await hp.evaluate(async () => { const r = await fetch('/api/admin/hq/karte/options', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category: 'menu', labels: ['矯正', '2回目', '3回目', '6回目', 'パイオ', 'テープ', '追加メニュー', 'ワンコイン', 'お試し'] }) }); return [r.status]; });
 ok('本部がメニューを追加', hs === 200);
 await hp.goto(`${B}/admin/hq/karte`); await hp.getByRole('button', { name: '選択肢・エリアの設定' }).click();

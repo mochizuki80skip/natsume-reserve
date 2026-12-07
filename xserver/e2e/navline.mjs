@@ -13,7 +13,7 @@ for (const role of ['store', 'hq']) {
     const p = await (await browser.newContext({ viewport: { width: w, height: 800 } })).newPage();
     await p.goto(B + (role === 'hq' ? '/admin/login' : '/admin/login/S001'));
     if (role === 'hq') { const code = p.locator('input:not([type=password]):not([type=hidden])').first(); if (await code.count()) await code.fill('HQ'); }
-    await p.fill('input[type=password]', role === 'hq' ? HQPW : 'password'); await p.click('button[type=submit]'); await p.waitForURL(/admin\/day/);
+    await p.fill('input[type=password]', role === 'hq' ? HQPW : 'password'); await p.click('button[type=submit]'); await p.waitForURL((u) => !u.pathname.includes("/login"));
     await p.waitForSelector('header nav');
     const need = await p.evaluate(() => { const h = document.querySelector('header > div'); return h.scrollWidth; });
     const m = await p.evaluate(() => { const h = document.querySelector('header > div'); const links = [...h.querySelectorAll('a,button,select')].filter((e) => e.offsetParent); const tops = new Set(links.map((e) => Math.round(e.getBoundingClientRect().top / 8))); return { height: h.getBoundingClientRect().height, rows: tops.size, overflow: document.documentElement.scrollWidth > innerWidth || h.scrollWidth > h.clientWidth }; });
