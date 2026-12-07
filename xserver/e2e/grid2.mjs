@@ -66,7 +66,7 @@ const lg = (await api('GET', `/api/admin/cell-log?date=${D}`))[1];
 ok('書き換えた入力が履歴に残る', lg.rows.some((r) => r.before === '家族 父' && r.after === '上書き 次郎'), JSON.stringify(lg.rows));
 await cell('9:00', 1).click(); await p.keyboard.press('Delete'); await p.keyboard.press('Tab'); await p.waitForTimeout(1200);
 await p.reload(); await p.waitForSelector('#grid');
-await p.getByText('消した・書き換えた入力の履歴').click(); await p.waitForTimeout(800);
+await p.getByText(/この日の変更の履歴/).first().click(); await p.waitForTimeout(800);
 await p.getByRole('row').filter({ hasText: '家族 父' }).filter({ hasText: '上書き 次郎' }).getByRole('button', { name: 'このセルに戻す' }).click(); await p.waitForTimeout(1200);
 ok('画面を開き直しても履歴から戻せる', (await cell('9:00', 1).inputValue()) === '家族 父');
 
