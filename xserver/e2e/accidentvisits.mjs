@@ -3,6 +3,7 @@
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
+import { exportFetch, openExport } from './exporthelper.mjs';
 import { skipWhatsNew } from './seen.mjs';
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003';
 const DB = process.env.DB_NAME ?? 'booking';
@@ -70,8 +71,8 @@ ok('1〜5 回のほかは入れられない', (await api(hq, 'PUT', '/api/admin/
 
 // ---------- 管轄MG：管轄の店舗も管轄外の店舗も直せる（新自・新三） ----------
 await api(hq, 'PUT', '/api/admin/hq/areas', { areas: [{ name: '見本エリア', stores: ['S002'] }] });
-await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mgav1', name: '見本 MG', password: 'mgpass123', role: 'mg', area: '見本エリア' });
-const mg = await login('', 'mgpass123', 'mgav1');
+await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mgav1', name: '見本 MG', password: 'Mgpass-2026a', role: 'mg', area: '見本エリア' });
+const mg = await login('', 'Mgpass-2026a', 'mgav1');
 ok('管轄MG：管轄外の店舗の週の予定も直せる', (await api(mg, 'PUT', '/api/admin/accidents/plan', { id: k.id, plan: 4 }))[0] === 200 && sql(`SELECT weeklyPlan FROM karte WHERE id='${k.id}'`) === '4');
 await mg.context().addCookies([{ name: 'bk_store', value: 'S001', url: B }]);
 ok('管轄MG：管轄外の店舗の事故日・事故内容も直せる', (await api(mg, 'PATCH', '/api/admin/karte', { id: k.id, patch: { accidentNote: '見本：MG が直した事故内容' } }))[0] === 200 && sql(`SELECT accidentNote FROM karte WHERE id='${k.id}'`) === '見本：MG が直した事故内容');
@@ -85,8 +86,8 @@ ok('管轄MG：管轄の店舗は直せる', (await api(mg, 'PUT', '/api/admin/a
 ok('ほかの店舗のアカウントでは直せない', (await api(s2, 'PUT', '/api/admin/accidents/plan', { id: k.id, plan: 1 }))[0] === 404);
 await mg.goto(`${B}/admin/hq/accidents?month=${prevYm}`); await mg.waitForSelector('table[aria-label="新自・新三（全店）"]'); await mg.waitForTimeout(800);
 ok('管轄MG の画面：管轄外の行も選ぶ欄が出る', (await mg.locator('table[aria-label="新自・新三（全店）"] tbody tr', { hasText: '9301' }).getByLabel('週の通院予定').count()) === 1);
-const xl = await hq.evaluate(async (u) => (await fetch(u)).status, `/api/admin/hq/accidents/export?month=${prevYm}`);
-ok('Excel に保存できる', xl === 200);
+const xl = await exportFetch(hq, `/api/admin/hq/accidents/export?month=${prevYm}`, process.env.HQ_PASSWORD ?? 'hq-pass');
+ok('Excel に保存できる（パスワード付き）', xl.status === 200 && openExport(xl.body, xl.filePassword).text.includes('9301'));
 ok('画面のエラーなし', errs.length === 0, errs.join(' / '));
 sql(`DELETE FROM cell WHERE id LIKE 'av%'`);
 await br.close();

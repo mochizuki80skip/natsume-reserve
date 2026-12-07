@@ -56,15 +56,15 @@ ok('エリア別：エリアの小計の下に店舗', body.indexOf('静岡エ�
 await hq.screenshot({ path: O + 'staffing-area.png', fullPage: true });
 
 // ---- 更新のお知らせの出し分け
-await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mg1', name: '見本 MG', password: 'mgpass123', role: 'mg', area: '静岡エリア' });
-await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'keiri1', name: '見本 経理', password: 'keiripass1', role: 'acct' });
+await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mg1', name: '見本 MG', password: 'Mgpass-2026a', role: 'mg', area: '静岡エリア' });
+await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'keiri1', name: '見本 経理', password: 'Keiri-pass-2026', role: 'acct' });
 const titles = async (p) => { await p.goto(`${B}/admin/updates`); await p.waitForSelector('h1'); return p.textContent('main'); };
-const tStore = await titles(st), tMg = await titles(await login('', 'mgpass123', 'mg1')), tAcct = await titles(await login('', 'keiripass1', 'keiri1'));
+const tStore = await titles(st), tMg = await titles(await login('', 'Mgpass-2026a', 'mg1')), tAcct = await titles(await login('', 'Keiri-pass-2026', 'keiri1'));
 ok('店舗には本部だけのお知らせは出ない', !tStore.includes('人員の過不足：全体・エリア別と氏名') && tStore.includes('スタッフに院長'));
 ok('管轄MG にはすべて出る', tMg.includes('人員の過不足：全体・エリア別と氏名') && tMg.includes('スタッフに院長'));
 ok('経理には経理に関係するものだけ', tAcct.includes('窓口集計（月間窓口表・物販内訳・返戻）') && !tAcct.includes('スタッフに院長') && !tAcct.includes('人員配置：全体'));
 // ---- 人員基準を入れられるアカウント（チェックで付ける）
-const mg = await login('', 'mgpass123', 'mg1');
+const mg = await login('', 'Mgpass-2026a', 'mg1');
 ok('チェックのない MG は人員基準を入れられない', (await api(mg, 'PUT', '/api/admin/staffing/std', { store: 'S001', therapists: 5 }))[0] === 403);
 ok('チェックのない MG の画面は見るだけ', !(await api(mg, 'GET', `/api/admin/staffing?month=2026-11`))[1].rows.some((r) => r.canEdit));
 const acc = (await api(hq, 'GET', '/api/admin/hq/accounts'))[1];

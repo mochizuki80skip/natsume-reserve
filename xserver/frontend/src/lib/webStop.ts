@@ -81,7 +81,6 @@ h2{font-size:13px;color:#5b6472;margin:18px 0 6px}
 .tel{display:block;text-align:center;background:#0f766e;color:#fff;text-decoration:none;font-weight:700;font-size:19px;border-radius:10px;padding:12px}
 .tel small{display:block;font-size:11px;font-weight:400;opacity:.9}
 .sub{font-size:12px;color:#5b6472;text-align:center;margin-top:16px}
-#others{display:none}
 </style></head>
 <body><main>
 <div class="icon">!</div>
@@ -95,10 +94,10 @@ ${until}
 </main>
 <script>
 (function(){var m=location.pathname.match(/^\\/s\\/([^\\/?#]+)/);var o=document.getElementById('others');
-if(!m){o.style.display='block';return}
+if(!m)return;
 var code=decodeURIComponent(m[1]);var el=o.querySelector('[data-code="'+code.replace(/"/g,'')+'"]');
-if(!el){o.style.display='block';return}
-var c=el.cloneNode(true);c.className+=' me';document.getElementById('mine').appendChild(c);document.getElementById('toggle').style.display='block';})();
+if(!el)return;
+var c=el.cloneNode(true);c.className+=' me';document.getElementById('mine').appendChild(c);o.style.display='none';document.getElementById('toggle').style.display='block';})();
 </script>
 </body></html>
 `;

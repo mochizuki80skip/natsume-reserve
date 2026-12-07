@@ -137,6 +137,7 @@ function mado_henrei_delete(): never
 function mado_export(): never
 {
     $s = Auth::requireSession();
+    ExportGuard::begin('月間窓口表');
     $store = mado_store($s, Http::query('store'));
     $ym = mado_month_param(Http::query('month'));
     $x = Madoguchi::month($store, $ym);
@@ -199,7 +200,7 @@ function mado_export(): never
     header('Cache-Control: no-store');
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     header("Content-Disposition: attachment; filename=\"madoguchi_{$store['code']}_{$ym}.xlsx\"; filename*=UTF-8''$jaName.xlsx");
-    echo $bytes;
+    echo ExportGuard::finish($bytes, '月間窓口表', count($rows), $store['id']);
     exit;
 }
 
@@ -264,6 +265,7 @@ function acct_mado_target(): never
 function acct_mado_export(): never
 {
     $s = Auth::requireSession();
+    ExportGuard::begin('窓口集計（全店）');
     if ($s['role'] === 'store') Http::error('forbidden', 403);
     $ym = mado_month_param(Http::query('month'));
     $header = ['店舗', '売上目標', '売上', '達成率', '窓口合計', '物販（窓口表）', '物販内訳 販売合計', '保険請求', '自賠責請求（日々）', '自賠請求（速報）', '合わない日', '返戻 件数', '返戻 請求額', '経理確認'];
@@ -278,7 +280,7 @@ function acct_mado_export(): never
     header('Cache-Control: no-store');
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     header("Content-Disposition: attachment; filename=\"madoguchi_all_{$ym}.xlsx\"; filename*=UTF-8''$jaName.xlsx");
-    echo $bytes;
+    echo ExportGuard::finish($bytes, '窓口集計（全店）', count($rows), null);
     exit;
 }
 

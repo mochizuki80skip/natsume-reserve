@@ -45,8 +45,8 @@ await hd.getByRole('button', { name: '自賠集計を開く' }).click(); await h
 ok('本部：「自賠集計を開く」で移る', true);
 ok('本部：自賠集計に未提出の数', (await hq.getByLabel('自賠請求の未提出 2 店舗').count()) >= 1);
 await api(hq, 'PUT', '/api/admin/hq/areas', { areas: [{ name: '見本エリア', stores: ['S002'] }] });
-await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mg1', name: '見本 MG', password: 'mgpass123', role: 'mg', area: '見本エリア' });
-const mg = await login('', 'mgpass123', 'mg1');
+await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mg1', name: '見本 MG', password: 'Mgpass-2026a', role: 'mg', area: '見本エリア' });
+const mg = await login('', 'Mgpass-2026a', 'mg1');
 const mt = await mg.getByRole('alertdialog', { name: '自賠請求の提出のお知らせ' }).textContent();
 ok('管轄MG：管轄の店舗だけ', mt.includes('サンプル駅前院') && !mt.includes('サンプル本店') && mt.includes('管轄の店舗'), mt.slice(0, 160));
 
@@ -55,7 +55,7 @@ await api(s1, 'POST', '/api/admin/jibai/submit', { ym: a.ym, action: 'submit_emp
 ok('店舗：提出すると出なくなる', (await api(s1, 'GET', '/api/admin/me'))[1].jibaiAlert === null);
 const ha = (await api(hq, 'GET', '/api/admin/me'))[1].jibaiAlert;
 ok('本部：提出した店舗は一覧から外れる', ha && ha.stores.length === 1 && ha.stores[0].code === 'S002', JSON.stringify(ha));
-ok('経理には出ない', await (async () => { await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'keiri1', name: '見本 経理', password: 'keiripass1', role: 'acct' }); const k = await login('', 'keiripass1', 'keiri1'); return (await api(k, 'GET', '/api/admin/me'))[1].jibaiAlert == null && (await k.getByRole('alertdialog', { name: '自賠請求の提出のお知らせ' }).count()) === 0; })());
+ok('経理には出ない', await (async () => { await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'keiri1', name: '見本 経理', password: 'Keiri-pass-2026', role: 'acct' }); const k = await login('', 'Keiri-pass-2026', 'keiri1'); return (await api(k, 'GET', '/api/admin/me'))[1].jibaiAlert == null && (await k.getByRole('alertdialog', { name: '自賠請求の提出のお知らせ' }).count()) === 0; })());
 
 ok('画面のエラーなし', errs.length === 0, errs.join(' / '));
 await br.close();

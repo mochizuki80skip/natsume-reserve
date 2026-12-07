@@ -53,8 +53,8 @@ ok('本部設定の中に店舗・設定・アカウント・終了報告', (awa
 
 // ---------- 管轄MG ----------
 await api(hq, 'PUT', '/api/admin/hq/areas', { areas: [{ name: '見本エリア', stores: ['S002'] }] });
-await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mghd1', name: '見本 MG', password: 'mgpass123', role: 'mg', area: '見本エリア' });
-const mg = await login('', 'mgpass123', 'mghd1');
+await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mghd1', name: '見本 MG', password: 'Mgpass-2026a', role: 'mg', area: '見本エリア' });
+const mg = await login('', 'Mgpass-2026a', 'mghd1');
 const mnav = mg.getByRole('banner', { name: '管理画面のメニュー' });
 await mnav.getByText('🏥 管轄の予約状況').click();
 const ml = mg.getByLabel('🏥 管轄の予約状況の一覧');

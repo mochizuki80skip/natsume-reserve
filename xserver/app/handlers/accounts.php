@@ -29,13 +29,14 @@ function hq_accounts_post(): never
     $password = (string)($b['password'] ?? '');
     if (!preg_match('/^[A-Za-z0-9_-]{2,20}$/', $code)) Http::error('ID は英数字 2〜20 文字にしてください', 400);
     if ($name === '') Http::error('名前を入力してください', 400);
-    if (strlen($password) < 8) Http::error('パスワードは 8 文字以上にしてください', 400);
+    if ($p = Auth::passwordProblem($password, $code)) Http::error($p, 400);
     // 種類：本部（hq）・管轄MG（mg：エリアを選ぶ）・経理（acct）
     $role = in_array($b['role'] ?? 'hq', ['hq', 'mg', 'acct'], true) ? (string)($b['role'] ?? 'hq') : 'hq';
     $area = $role === 'mg' ? trim((string)($b['area'] ?? '')) : null;
     if ($role === 'mg' && !Db::one('SELECT id FROM area WHERE name = ?', [$area])) Http::error('管轄エリアを選んでください', 400);
     if (Db::one('SELECT 1 AS x FROM admin_account WHERE code = ?', [$code]) || Db::one('SELECT 1 AS x FROM store WHERE code = ?', [$code])) Http::error('この ID はすでに使われています（店舗コードとも重ならないようにしてください）', 400);
-    Db::exec('INSERT INTO admin_account (id, code, passwordHash, role, storeId, name, active, canManage, area, canStaffing) VALUES (?, ?, ?, ?, NULL, ?, 1, ?, ?, ?)',
+    // 本部が決めたパスワードなので、本人が最初にログインしたら変更をお願いする
+    Db::exec('INSERT INTO admin_account (id, code, passwordHash, role, storeId, name, active, canManage, area, canStaffing, mustChange) VALUES (?, ?, ?, ?, NULL, ?, 1, ?, ?, ?, 1)',
         [Db::newId(), $code, password_hash($password, PASSWORD_BCRYPT), $role, $name, $role === 'hq' && Http::bool($b, 'canManage') ? 1 : 0, $area, $role !== 'acct' && Http::bool($b, 'canStaffing', false) ? 1 : 0]);
     Http::json(['ok' => true]);
 }
@@ -92,8 +93,10 @@ function hq_accounts_put(): never
         // 管理者アカウント（HQ）のパスワードは本人しか変えられない（乗っ取りを防ぐ）
         if ($a['code'] === OWNER_CODE && $me['code'] !== OWNER_CODE) Http::error('管理者アカウント（HQ）のパスワードは、HQ 本人しか変えられません', 403);
         $pw = (string)$b['password'];
-        if (strlen($pw) < 8) Http::error('パスワードは 8 文字以上にしてください', 400);
+        if ($p = Auth::passwordProblem($pw, (string)$a['code'])) Http::error($p, 400);
         $set[] = 'passwordHash = ?'; $params[] = password_hash($pw, PASSWORD_BCRYPT);
+        // ほかの人が決めたパスワードなら、本人に変更をお願いする
+        $set[] = 'mustChange = ?'; $params[] = $a['id'] === ($me['accountId'] ?? $me['id'] ?? '') ? 0 : 1;
     }
     if ($set) Db::exec('UPDATE admin_account SET ' . implode(', ', $set) . ' WHERE id = ?', array_merge($params, [$a['id']]));
     // パスワードの再設定・停止：そのアカウントで今ログインしている画面も使えなくする

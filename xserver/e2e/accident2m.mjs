@@ -47,8 +47,8 @@ await s1.screenshot({ path: O + 'accident2m-store.png', fullPage: true });
 // ---- 管轄MG（S001 だけ管轄）・本部
 const hq = await login('', process.env.HQ_PASSWORD ?? 'hq-pass', 'HQ');
 await api(hq, 'PUT', '/api/admin/hq/areas', { areas: [{ name: '見本エリア', stores: ['S001'] }] });
-await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mg2m', name: '見本 MG', password: 'mgpass123', role: 'mg', area: '見本エリア' });
-const mg = await login('', 'mgpass123', 'mg2m');
+await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mg2m', name: '見本 MG', password: 'Mgpass-2026a', role: 'mg', area: '見本エリア' });
+const mg = await login('', 'Mgpass-2026a', 'mg2m');
 r = (await api(mg, 'GET', '/api/admin/accidents/two-months'))[1];
 ok('MG：全店が見えて、管轄外も直せる', r.rows.length === 2 && r.rows.every((x) => x.canEdit === true));
 ok('MG：管轄外も選べる', (await api(mg, 'PUT', '/api/admin/accidents/status', { id: r.rows.find((x) => x.store === 'S002').id, status: 'CONT' }))[0] === 200);

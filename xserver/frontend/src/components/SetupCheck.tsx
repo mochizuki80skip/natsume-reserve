@@ -5,7 +5,7 @@ interface Issue { key: string; label: string; fix: string }
 interface Row { code: string; name: string; issues: Issue[] }
 
 export default function SetupCheck() {
-  const [data, setData] = useState<{ stores: Row[]; checkedAt: string } | null>(null);
+  const [data, setData] = useState<{ stores: Row[]; server?: Issue[]; checkedAt: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   async function run() {
@@ -14,7 +14,7 @@ export default function SetupCheck() {
     const j = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) { setErr((j as { error?: string }).error ?? 'チェックできませんでした'); return; }
-    setData(j as { stores: Row[]; checkedAt: string });
+    setData(j as { stores: Row[]; server?: Issue[]; checkedAt: string });
   }
   const todo = data?.stores.filter((s) => s.issues.length) ?? [];
   const done = data?.stores.filter((s) => !s.issues.length) ?? [];
@@ -29,6 +29,12 @@ export default function SetupCheck() {
       {err && <p className="mt-2 text-red-700">{err}</p>}
       {data && (
         <>
+          {(data.server ?? []).length > 0 && (
+            <div className="mt-3 rounded border border-red-300 bg-red-50 p-2" aria-label="サーバーの設定の残り">
+              <p className="font-bold text-red-800">サーバー</p>
+              <ul className="mt-1 list-disc pl-5">{data.server!.map((i) => <li key={i.key} data-key={i.key}><span className="font-bold text-red-800">{i.label}</span><br /><span className="text-xs text-slate-600">→ {i.fix}</span></li>)}</ul>
+            </div>
+          )}
           <p className="mt-3 font-bold" role="status">{todo.length ? `設定が残っている店舗：${todo.length} 店（全 ${data.stores.length} 店）` : `すべての店舗（${data.stores.length} 店）の設定が済んでいます`}</p>
           <ul className="mt-2 space-y-2">
             {todo.map((s) => (

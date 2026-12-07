@@ -66,8 +66,8 @@ ok('URL・QR の一覧：店舗別の数（取消は除く）', JSON.stringify(b
 
 // ---------- 管轄MG：全体・エリア・店舗で見られる。配分は管轄の店舗だけ ----------
 await api(hq, 'PUT', '/api/admin/hq/areas', { areas: [{ name: '見本東エリア', stores: ['S002'] }, { name: '見本西エリア', stores: ['S001'] }] });
-await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mgmk1', name: '見本 MG', password: 'mgpass123', role: 'mg', area: '見本東エリア' });
-const mg = await login('', 'mgpass123', 'mgmk1');
+await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mgmk1', name: '見本 MG', password: 'Mgpass-2026a', role: 'mg', area: '見本東エリア' });
+const mg = await login('', 'Mgpass-2026a', 'mgmk1');
 const md = (await api(mg, 'GET', `/api/admin/marke/daily?month=${ym}&kind=NEW`))[1];
 ok('管轄MG：全店の数字が見られる', md.counts.S001?.[`${ym}-02`] === 2 && JSON.stringify(md.mine) === JSON.stringify(['S002']));
 ok('管轄MG：配分は管轄の店舗だけ', (await api(mg, 'PUT', '/api/admin/marke/budget', { month: ym, store: 'S002', amount: 10 }))[0] === 200 && (await api(mg, 'PUT', '/api/admin/marke/budget', { month: ym, store: 'S001', amount: 1 }))[0] === 403);

@@ -296,10 +296,11 @@ function pub_reservation_view(array $p): never
     $today = Time::nowJst()['date'];
     $store = ['code' => $r['code'], 'name' => $r['storeName'], 'phone' => $r['storePhone']];
     $daysLeft = (int)((strtotime($r['date'] . ' 00:00:00 UTC') - strtotime($today . ' 00:00:00 UTC')) / 86400);
-    // 予約日の翌日を過ぎたら中身は出さない
-    if ($daysLeft < -1) Http::json(['state' => 'ENDED', 'store' => $store]);
-    $state = $r['status'] === 'CANCELLED' ? 'CANCELLED' : ($daysLeft < 0 ? 'PAST' : 'BOOKED');
-    Http::json(['state' => $state, 'store' => $store, 'date' => $r['date'], 'time' => (int)$r['time'], 'kind' => $r['kind'], 'name' => $r['name'], 'daysLeft' => $daysLeft, 'today' => $today, 'campaign' => Campaign::forCustomer(Campaign::decode($r['campaign']))]);
+    // セキュリティのため、ご来院日の当日までだけ見せる（翌日からは中身を出さない）
+    if ($daysLeft < 0) Http::json(['state' => 'ENDED', 'store' => $store]);
+    $state = $r['status'] === 'CANCELLED' ? 'CANCELLED' : 'BOOKED';
+    // お名前は一部を伏せる（URL が他の人に渡っても、フルネームは分からないように）
+    Http::json(['state' => $state, 'store' => $store, 'date' => $r['date'], 'time' => (int)$r['time'], 'kind' => $r['kind'], 'name' => PublicApi::maskName((string)$r['name']), 'daysLeft' => $daysLeft, 'today' => $today, 'campaign' => Campaign::forCustomer(Campaign::decode($r['campaign']))]);
 }
 
 /**

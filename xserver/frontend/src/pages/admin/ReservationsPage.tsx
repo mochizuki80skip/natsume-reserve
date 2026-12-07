@@ -1,5 +1,6 @@
 // 予約・来院ログ（WEB予約一覧／キャンセル名簿／変更履歴）
 import { useState } from 'react';
+import PhoneReveal from '@/components/PhoneReveal';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useFetch } from '@/lib/api';
 import { formatDateShort, minToHm } from '@/lib/time';
@@ -13,7 +14,7 @@ const KIND_JA: Record<string, string> = { NEW: '初診', ACCIDENT: '初診（交
 interface Filter { tab: 'web' | 'cancel' | 'history'; basis: 'op' | 'date'; from: string; to: string; status: string; q: string }
 interface HistRow { createdAt: string; createdAtText: string; who: string; kind: string; kindText: string; date: string; time: number; bed: number; before: string; after: string; note: string }
 export const HIST_CLASS: Record<string, string> = { INPUT: 'bg-sky-100 text-sky-800', EDIT: 'bg-amber-100 text-amber-800', DELETE: 'bg-red-100 text-red-800', CANCEL: 'bg-red-100 text-red-800', MOVE: 'bg-violet-100 text-violet-800', RESTORE: 'bg-emerald-100 text-emerald-800', WEB: 'bg-emerald-100 text-emerald-800' };
-interface WebRow { id: string; date: string; time: number; bed: number; kind: string; name: string; cardNo: string | null; phone: string; phoneText: string; status: string; createdAtText: string; cancelText?: string; campaign?: { route: string; name: string; memo: string } | null }
+interface WebRow { id: string; date: string; time: number; bed: number; kind: string; name: string; cardNo: string | null; hasPhone?: boolean; phoneText: string; status: string; createdAtText: string; cancelText?: string; campaign?: { route: string; name: string; memo: string } | null }
 interface CancelRow { id: string; date: string; time: number; bed: number; name: string; kind: string; source: string; byCode: string; who?: string; memo: string | null; nextDate: string | null; nextTime?: number | null; createdAtText: string }
 interface Resp { filter: Filter; rows: (WebRow | CancelRow | HistRow)[] }
 
@@ -71,7 +72,6 @@ export default function ReservationsPage() {
           {tab === 'web' && <span className="ml-1 text-xs text-slate-500">（電話番号・診察券番号でも可）</span>}</label>
         <button type="submit" className="rounded bg-brand px-3 py-1 text-white">絞り込む</button>
         <span className="ml-auto flex items-center gap-2">
-          <a href={exportHref('csv')} className="rounded border bg-white px-3 py-1">CSV で保存</a>
           <a href={exportHref('xlsx')} className="rounded border bg-white px-3 py-1">Excel で保存</a>
         </span>
         {tab === 'history' && <span className="w-full text-xs text-slate-600">予約表の入力・書き換え・消した・キャンセル・予約変更（移動）と、WEB 予約の受付を、操作したアカウント（店舗・本部・管轄MG）と一緒に新しい順に出します。同じセルを続けて打ち直したときは 1 行にまとめます。</span>}
@@ -140,7 +140,7 @@ export default function ReservationsPage() {
                   <td className="px-2 py-1">{KIND_JA[r.kind] ?? r.kind}</td>
                   <td className="px-2 py-1">{r.name}</td>
                   <td className="px-2 py-1">{r.cardNo ?? ''}</td>
-                  <td className="whitespace-nowrap px-2 py-1">{r.phoneText}</td>
+                  <td className="whitespace-nowrap px-2 py-1"><PhoneReveal masked={r.phoneText} query={`res=${encodeURIComponent(r.id)}`} /></td>
                   <td className="px-2 py-1">{STATUS_JA[r.status] ?? r.status}{r.cancelText && <span className="block min-w-[16rem] max-w-md text-[11px] text-red-700" title="取消になった日時・アカウント・操作（記録を始める前の取消は、予約表の様子から考えられる理由）">{r.cancelText}</span>}</td>
                   <td className="px-2 py-1 text-xs" title={r.campaign?.memo ? `店舗向け：${r.campaign.memo}` : undefined}>{r.campaign ? <span className="whitespace-nowrap font-bold text-orange-800">🎁 {r.campaign.name}</span> : ''}</td>
                   <td className="px-2 py-1"><Link to={`/admin/day/${r.date}`} className="text-brand underline">予約表</Link></td>

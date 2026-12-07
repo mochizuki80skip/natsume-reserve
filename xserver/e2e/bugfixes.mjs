@@ -81,7 +81,7 @@ ok('担当数：存在しない月（13 月）は 400', (await api(st, 'GET', '/
 const hq = await login('', process.env.HQ_PASSWORD ?? 'hq-pass', 'HQ');
 await api(hq, 'PUT', '/api/admin/hq/areas', { areas: [{ name: '見本エリア', stores: ['S001'] }] });
 const area = (await api(hq, 'GET', '/api/admin/hq/karte/options'))[1].areas[0];
-await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mgbug', name: '見本 MG', password: 'mgpass123', role: 'mg', area: '見本エリア' });
+await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mgbug', name: '見本 MG', password: 'Mgpass-2026a', role: 'mg', area: '見本エリア' });
 await api(hq, 'PUT', '/api/admin/hq/areas', { areas: [{ ...area, name: '見本エリア改' }] });
 ok('エリア名を変えたら、管轄MG のエリア名もそろう', sql("SELECT area FROM admin_account WHERE code = 'mgbug'") === '見本エリア改');
 sql("INSERT INTO campaign (id, route, name, stores, active, code) VALUES ('cbug', 'c:zzbug1', '見本 URL', 'S002', 1, 'zzbug1') ON DUPLICATE KEY UPDATE stores = 'S002';");

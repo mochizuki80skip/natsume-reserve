@@ -27,7 +27,7 @@ console.log('date', D);
 
 const hq = await login('', process.env.HQ_PASSWORD ?? 'hq-pass', 'HQ');
 await api(hq, 'PUT', '/api/admin/hq/areas', { areas: [{ name: '静岡エリア', stores: ['S001'] }, { name: '東部エリア', stores: ['S002'] }] });
-await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mg1', name: '見本 MG', password: 'mgpass123', role: 'mg', area: '東部エリア' });
+await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mg1', name: '見本 MG', password: 'Mgpass-2026a', role: 'mg', area: '東部エリア' });
 // S001 の午前に予約を 1 件
 const st = await login('S001', 'password');
 await st.evaluate(async (d) => fetch('/api/public/S001/reserve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'NEW', date: d, time: 600, name: '見本 太郎', phone: '09011112222' }) }), D);
@@ -57,7 +57,7 @@ await st.getByRole('button', { name: '確認しました' }).click(); await st.w
 ok('「確認しました」で通知が消える', (await st.locator('[aria-label="臨時休業の通知"]').count()) === 0);
 
 // 管轄MG：管轄の店舗だけ
-const mg = await login('', 'mgpass123', 'mg1');
+const mg = await login('', 'Mgpass-2026a', 'mg1');
 const mgList = (await api(mg, 'GET', `/api/admin/closures?date=${D}`))[1];
 ok('管轄MG には管轄の店舗だけ出る', mgList.stores.length === 1 && mgList.stores[0].code === 'S002', JSON.stringify(mgList.stores.map((s) => s.code)));
 ok('管轄MG は管轄外を変えられない', (await api(mg, 'PUT', '/api/admin/closures', { date: D, codes: ['S001'], part: 'ALL', note: '' }))[0] === 403);

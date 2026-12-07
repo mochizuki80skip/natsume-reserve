@@ -38,7 +38,7 @@ export default function HqClient({ stores, areas = [], setting, onRefresh }: { s
   }
   async function storeAction(code: string, action: 'reset' | 'toggle' | 'delete') {
     let password: string | null = null;
-    if (action === 'reset') { password = prompt(`${code} の新しいパスワード（8文字以上）`); if (!password) return; }
+    if (action === 'reset') { password = prompt(`${code} の新しいパスワード（12文字以上・英字と数字など2種類以上。店舗がログインしたら変更をお願いします）`); if (!password) return; }
     if (action === 'delete' && !confirm(`店舗 ${code} を削除します。この店舗の予約表・予約データもすべて消えます。よろしいですか？`)) return;
     const r = await fetch('/api/admin/hq/stores', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, action, password }) });
     setMsg(r.ok ? '更新しました' : (await r.json()).error ?? '更新に失敗しました');
@@ -138,7 +138,7 @@ export default function HqClient({ stores, areas = [], setting, onRefresh }: { s
           <input placeholder="店舗コード (例: S003)" value={ns.code} onChange={(e) => setNs({ ...ns, code: e.target.value })} required className="rounded border px-2 py-1" />
           <input placeholder="店舗名" value={ns.name} onChange={(e) => setNs({ ...ns, name: e.target.value })} required className="rounded border px-2 py-1" />
           <input placeholder="電話番号" value={ns.phone} onChange={(e) => setNs({ ...ns, phone: e.target.value })} required className="rounded border px-2 py-1" />
-          <input placeholder="初期パスワード" type="password" minLength={8} value={ns.password} onChange={(e) => setNs({ ...ns, password: e.target.value })} required className="rounded border px-2 py-1" />
+          <input placeholder="初期パスワード（12文字以上）" type="password" minLength={12} value={ns.password} onChange={(e) => setNs({ ...ns, password: e.target.value })} required className="rounded border px-2 py-1" />
           <button type="submit" className="rounded bg-brand px-3 py-1 text-white">店舗を追加</button>
         </form>
       </section>

@@ -62,6 +62,12 @@ export interface Me {
   churnMissing?: number;
   /** 自賠請求の提出のアラート（店舗：自分の店舗の分／本部・管轄MG：未提出の店舗） */
   jibaiAlert?: JibaiAlert | null;
+  /** パスワードの変更のお願い（本部・管轄MG・経理は変えるまで使えない。店舗は帯で案内） */
+  passwordChange?: boolean;
+  /** 操作がないときにログアウトするまでの分 */
+  idleMinutes?: number;
+  /** 個人情報の大量の出力・表示で止めた警告（本部だけ・直近 7 日） */
+  accessAlerts?: number;
 }
 
 /** 自賠請求の提出のアラート（その月の最終営業日から提出するまで。締め切り：翌月 5 日） */

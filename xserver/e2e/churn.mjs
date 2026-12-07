@@ -2,6 +2,7 @@
 // 今日＝2026-10-24 の前提（日付は見本の環境に合わせる）。例：BASE_URL=http://127.0.0.1:3003 CHROMIUM_PATH=... node e2e/churn.mjs
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
+import { exportFetch, openExport } from './exporthelper.mjs';
 import { skipWhatsNew } from './seen.mjs';
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003', O = new URL('./', import.meta.url).pathname + 'out-';
 const br = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
@@ -69,8 +70,8 @@ await dlg.getByRole('button', { name: '2 件を取り込む' }).click(); await p
 const apr = (await api('GET', '/api/admin/churn?month=2026-04'))[1].rows;
 ok('4 月の離反者リストが入る', apr.length === 2 && apr[0].source === 'import' && apr.find((r) => r.name === '見本 七郎').manage === '治癒' && apr.find((r) => r.name === '見本 八子').reason.includes('当日お断り'));
 ok('2 回取り込むと上書き', (await api('POST', '/api/admin/churn/import', { rows: [{ churnDate: '2026-04-02', cardNo: '1322', name: '見本 七郎', reason: '転居（見本）' }] }))[1].counts.update === 1);
-const xr = await p.evaluate(async () => (await fetch('/api/admin/churn/export?month=2026-04')).status);
-ok('Excel', xr === 200);
+const xr = await exportFetch(p, '/api/admin/churn/export?month=2026-04', 'password');
+ok('Excel（パスワード付き・中に氏名）', xr.status === 200 && openExport(xr.body, xr.filePassword).text.includes('見本 七郎'));
 
 // ---- 2 週間フォロー
 const f = (await api('GET', '/api/admin/follow'))[1];

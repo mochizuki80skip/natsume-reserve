@@ -347,7 +347,7 @@ export default function BookingApp({ store, smsEnabled, via, refCode, closures =
           {done.token && !partyDone && (
             <>
               <Link to={`/r/${done.token}`} className="mt-4 block rounded-lg bg-brand px-4 py-3 text-center text-base font-bold text-white no-underline">ご予約の確認ページを開く</Link>
-              <p className="mt-1 text-center text-[11.5px] text-slate-600">ブックマークしておくと予約日の翌日まで確認できます</p>
+              <p className="mt-1 text-center text-[11.5px] text-slate-600">ブックマークしておくとご来院日の当日まで確認できます（セキュリティのため、お名前は一部を伏せて表示します）</p>
             </>
           )}
           <label className="mt-3 flex items-start gap-2 text-sm">

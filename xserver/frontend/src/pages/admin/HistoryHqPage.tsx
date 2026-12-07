@@ -48,7 +48,6 @@ export default function HistoryHqPage() {
         <label>氏名で検索<input value={cur.q} onChange={(e) => setForm({ ...cur, q: e.target.value })} placeholder="氏名の一部でも可" className="ml-1 w-40 rounded border px-2 py-1" /></label>
         <button type="submit" className="rounded bg-brand px-3 py-1 text-white">絞り込む</button>
         <span className="ml-auto flex items-center gap-2">
-          <a href={`/api/admin/hq/history/export?${qs}&format=csv`} className="rounded border bg-white px-3 py-1">CSV で保存</a>
           <a href={`/api/admin/hq/history/export?${qs}&format=xlsx`} className="rounded border bg-white px-3 py-1">Excel で保存</a>
         </span>
         <span className="w-full text-xs text-slate-500">{data.rows.length} 件（最大 500 件表示）。</span>

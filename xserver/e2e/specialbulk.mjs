@@ -61,8 +61,8 @@ ok('一覧にまとめて出る（日付ごと・2 店）', rows.length === 2 &&
 
 // 3) 管轄MG：管轄の店舗だけ
 await api(hq, 'PUT', '/api/admin/hq/areas', { areas: [{ name: '見本エリア', stores: ['S001'] }] });
-await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'MG01', name: '見本 管轄', password: 'mgpass123', role: 'mg', area: '見本エリア' });
-const mg = await login('', 'mgpass123', 'MG01');
+await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'MG01', name: '見本 管轄', password: 'Mgpass-2026a', role: 'mg', area: '見本エリア' });
+const mg = await login('', 'Mgpass-2026a', 'MG01');
 const mr = (await api(mg, 'GET', '/api/admin/special-bulk'))[1];
 ok('MG は管轄の店舗だけ選べる', mr.stores.map((s) => s.code).join() === 'S001', JSON.stringify(mr.stores));
 ok('MG は管轄外の店舗には入れられない', (await api(mg, 'PUT', '/api/admin/special-bulk', { from: D, sessions: [['10:00', '11:45']], stores: ['S002'] }))[0] === 400);

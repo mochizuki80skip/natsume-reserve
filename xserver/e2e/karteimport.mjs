@@ -2,6 +2,7 @@
 // 例：BASE_URL=http://127.0.0.1:3003 HQ_PASSWORD=... CHROMIUM_PATH=... node e2e/karteimport.mjs
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
+import { exportFetch, openExport } from './exporthelper.mjs';
 import { skipWhatsNew } from './seen.mjs';
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003', O = new URL('./', import.meta.url).pathname + 'out-';
 const br = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
@@ -93,8 +94,8 @@ await dlg3.getByRole('button', { name: '1 件を取り込む' }).click(); await 
 j6 = (await api('GET', '/api/admin/karte?month=2026-06'))[1].rows;
 const six = j6.find((r) => r.name === '見本六郎');
 ok('貼り付けで中止・転院・アンケート（上書き）', six.stopped === true && six.transferred === false && six.survey === false && six.karteNo === '1400' && six.trigDetail === '', JSON.stringify(six));
-const xr = await p.evaluate(async () => (await fetch('/api/admin/karte/export?month=2026-06')).status);
-ok('Excel で保存できる', xr === 200);
+const xr = await exportFetch(p, '/api/admin/karte/export?month=2026-06', 'password');
+ok('Excel で保存できる（パスワード付き）', xr.status === 200 && openExport(xr.body, xr.filePassword).text.includes('1400'));
 
 // 3d) 中止・転院の人を継続率に含める／除く
 await p.goto(`${B}/admin/karte?month=2026-06`); await p.waitForSelector('text=継続の状況（2026年6月の初回 2名）');

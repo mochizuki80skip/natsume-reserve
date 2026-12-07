@@ -20,7 +20,9 @@ function adm_login(): never
     if (!$ok || ($acc['role'] === 'store' && !(int)$acc['storeActive']) || !(int)($acc['active'] ?? 1)) Http::error('店舗コード（ID）またはパスワードが違います', 401);
     // 本部専用の店舗は、店舗のアカウントではログインできない（本部のアカウントで切り替えて使う）
     if ($acc['role'] === 'store' && (int)($acc['storeHqOnly'] ?? 0)) Http::error('この店舗は本部専用です。本部のアカウントでログインしてください', 403);
-    Db::exec('UPDATE admin_account SET lastLoginAt = ? WHERE id = ?', [Time::nowJstDateTime(), $acc['id']]);
+    // 決まりに合わないパスワード（短い・簡単・初期のまま）なら、変更をお願いする
+    $weak = Auth::passwordProblem($password, (string)$acc['code']) !== null;
+    Db::exec('UPDATE admin_account SET lastLoginAt = ?' . ($weak ? ', mustChange = 1' : '') . ' WHERE id = ?', [Time::nowJstDateTime(), $acc['id']]);
     Auth::setSessionCookie(['accountId' => $acc['id'], 'role' => in_array($acc['role'], ['hq', 'mg', 'acct'], true) ? $acc['role'] : 'store', 'storeId' => $acc['storeId'], 'code' => $acc['code']]);
     Http::json(['ok' => true]);
 }
@@ -88,6 +90,11 @@ function adm_me(): never
         'store' => $store ? ['id' => $store['id'], 'code' => $store['code'], 'name' => $store['name'], 'active' => (bool)$store['active'], 'jibaiOnly' => (bool)($store['jibaiOnly'] ?? 0), 'readOnly' => !Auth::canEditStore($s, $store)] : null,
         'stores' => $stores,
         'today' => Time::nowJst()['date'],
+        // パスワードの変更のお願い（本部・管轄MG・経理は変えるまで使えない。店舗は案内だけ）と、操作がないときのログアウトの時間
+        'passwordChange' => (bool)(int)(Db::one('SELECT mustChange FROM admin_account WHERE id = ?', [$s['accountId']])['mustChange'] ?? 0),
+        'idleMinutes' => intdiv(Auth::IDLE[$s['role']] ?? 1800, 60),
+        // 個人情報の大量の出力・表示で止めた警告（本部だけ。直近 7 日）
+        'accessAlerts' => $s['role'] === 'hq' ? AccessLog::recentAlerts() : 0,
         'smsEnabled' => Sms::enabled(),
         // 新自（交通事故）の事故日・事故内容の未入力（メニューの「新患継続率」に赤い数字で出す）
         'accidentMissing' => $store && !(int)($store['jibaiOnly'] ?? 0) ? Karte::accidentMissing($store['id']) : 0,
@@ -782,6 +789,7 @@ function adm_cancel_reason(array $r): string
 
 function adm_reservations_get(): never
 {
+    AccessLog::view('予約・来院ログ');
     $ctx = Auth::context();
     $f = adm_log_filter();
     $rows = adm_log_rows($ctx['store'], $f, 500);
@@ -792,7 +800,10 @@ function adm_reservations_get(): never
         $r['createdAtText'] = Time::formatDateTimeShort($r['createdAt']);
         if ($f['tab'] === 'cancel') $r['who'] = adm_who((string)$r['byCode']);
         if ($f['tab'] === 'web') {
-            $r['phoneText'] = Text::formatJpPhone($r['phone']);
+            // 電話番号は下 4 桁だけ（全部は「表示」を押したときに。表示したことは記録する）
+            $r['phoneText'] = Text::maskPhone($r['phone']);
+            $r['hasPhone'] = trim((string)$r['phone']) !== '';
+            unset($r['phone']);
             $c = Campaign::forStore($r['campaign'] ?? null);
             $r['campaign'] = $c ? ['route' => $c['route'] ?? '', 'name' => $c['name'] ?? '', 'memo' => $c['memo'] ?? ''] : null;
             // 取消になったとき：いつ・どのアカウントで・何をして（記録を始める前の取消は空）
@@ -827,6 +838,7 @@ const ADM_STATUS_JA = ['BOOKED' => '予約中', 'CANCELLED' => '取消'];
 function adm_reservations_export(): never
 {
     $ctx = Auth::context();
+    ExportGuard::begin('予約・来院ログ');
     $store = $ctx['store'];
     $f = adm_log_filter();
     $format = Http::query('format') === 'xlsx' ? 'xlsx' : 'csv';
@@ -842,10 +854,10 @@ function adm_reservations_export(): never
     } else {
         $header = ['受付日時', '予約日', '時刻', 'ベッド', '区分', '氏名', '診察券番号', '電話番号', '状態', '取消の日時', '取消したアカウント', '取消の操作', '特典（キャンペーン）'];
         $camp = function (?string $j): string { $c = Campaign::forStore($j); return $c ? trim(($c['route'] ?? '') . '：' . ($c['name'] ?? ''), '：') : ''; };
-        $rows = array_map(fn($r) => [$r['createdAt'], $r['date'], Time::minToHm((int)$r['time']), (int)$r['bed'], ADM_KIND_JA[$r['kind']] ?? $r['kind'], $r['name'], $r['cardNo'] ?? '', Text::formatJpPhone($r['phone']), ADM_STATUS_JA[$r['status']] ?? $r['status'], (string)($r['cancelledAt'] ?? ''), (string)($r['cancelledBy'] ?? ''), (string)($r['cancelNote'] ?? ''), $camp($r['campaign'] ?? null)], $list);
+        $rows = array_map(fn($r) => [$r['createdAt'], $r['date'], Time::minToHm((int)$r['time']), (int)$r['bed'], ADM_KIND_JA[$r['kind']] ?? $r['kind'], $r['name'], $r['cardNo'] ?? '', ExportGuard::phone($r['phone']), ADM_STATUS_JA[$r['status']] ?? $r['status'], (string)($r['cancelledAt'] ?? ''), (string)($r['cancelledBy'] ?? ''), (string)($r['cancelNote'] ?? ''), $camp($r['campaign'] ?? null)], $list);
         $label = 'WEB予約一覧';
     }
-    adm_send_table($format, $label, $store['name'], "{$store['code']}_{$f['tab']}_{$f['from']}_{$f['to']}", $f, $header, $rows);
+    adm_send_table($format, $label, $store['name'], "{$store['code']}_{$f['tab']}_{$f['from']}_{$f['to']}", $f, $header, $rows, $store['id']);
 }
 
 /** 本部メニュー・MG メニューの変更履歴で見られる店舗と、選んだ店舗（store＝店舗コード。空なら本部は全店、管轄MG は管轄の店舗） */
@@ -871,6 +883,7 @@ function hq_history_rows(array $pick, array $f, int $take): array
 
 function hq_history_get(): never
 {
+    AccessLog::view('変更履歴（本部）');
     [$s, $all, $pick] = hq_history_scope();
     $f = adm_log_filter();
     $f['tab'] = 'history';
@@ -881,6 +894,7 @@ function hq_history_get(): never
 function hq_history_export(): never
 {
     [$s, $all, $pick] = hq_history_scope();
+    ExportGuard::begin('変更履歴（本部）');
     $f = adm_log_filter();
     $f['tab'] = 'history';
     $rows = array_map(fn($h) => [$h['createdAt'], $h['store'], $h['who'], $h['kindText'], $h['date'], Time::minToHm($h['time']), $h['bed'], $h['before'], $h['after'], $h['note']], hq_history_rows($pick, $f, 5000));
@@ -888,25 +902,15 @@ function hq_history_export(): never
     adm_send_table(Http::query('format') === 'xlsx' ? 'xlsx' : 'csv', '変更履歴', $who, 'history_' . $f['from'] . '_' . $f['to'], $f, ['操作日時', '店舗', 'アカウント', '操作', '予約日', '時刻', 'ベッド', '変更前', '変更後', '詳細'], $rows);
 }
 
-/** 表を CSV か Excel で送る（予約・来院ログ・本部の変更履歴の保存） */
-function adm_send_table(string $format, string $label, string $who, string $base, array $f, array $header, array $rows): never
+/** 表を Excel で送る（予約・来院ログ・本部の変更履歴の保存）。個人情報を含むので、パスワードをかけ、出力を記録する */
+function adm_send_table(string $format, string $label, string $who, string $base, array $f, array $header, array $rows, ?string $storeId = null): never
 {
     $jaName = rawurlencode("{$who}_{$label}_{$f['from']}_{$f['to']}");
-    header('Cache-Control: no-store');
-    if ($format === 'xlsx') {
-        $bytes = Xlsx::build($label, "{$who}　{$label}　{$f['from']} 〜 {$f['to']}　（出力 " . Time::nowJst()['date'] . '）', $header, $rows);
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header("Content-Disposition: attachment; filename=\"$base.xlsx\"; filename*=UTF-8''$jaName.xlsx");
-        echo $bytes;
-        exit;
-    }
-    // Excel で開いたときに数式として動かないよう、= + - @ などで始まる値の頭に ' を付ける（氏名は患者様が入力するため）
-    $esc = function ($v) { $v = (string)$v; if ($v !== '' && strpbrk($v[0], "=+-@\t\r") !== false) $v = "'" . $v; return preg_match('/[",\r\n]/', $v) ? '"' . str_replace('"', '""', $v) . '"' : $v; };
-    $lines = [implode(',', array_map($esc, $header))];
-    foreach ($rows as $r) $lines[] = implode(',', array_map($esc, $r));
-    header('Content-Type: text/csv; charset=utf-8');
-    header("Content-Disposition: attachment; filename=\"$base.csv\"; filename*=UTF-8''$jaName.csv");
-    echo "\xEF\xBB\xBF" . implode("\r\n", $lines) . "\r\n";
+    $bytes = Xlsx::build($label, "{$who}　{$label}　{$f['from']} 〜 {$f['to']}　（出力 " . Time::nowJst()['date'] . '）', $header, $rows);
+    $out = ExportGuard::finish($bytes, $label, count($rows), $storeId);
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header("Content-Disposition: attachment; filename=\"$base.xlsx\"; filename*=UTF-8''$jaName.xlsx");
+    echo $out;
     exit;
 }
 
@@ -1402,10 +1406,11 @@ function adm_store_patch(): never
     $b = Http::body();
     $current = (string)($b['current'] ?? '');
     $next = (string)($b['next'] ?? '');
-    if (strlen($next) < 8) Http::error('8文字以上にしてください', 400);
     $acc = Db::one('SELECT * FROM admin_account WHERE id = ?', [$s['accountId']]);
     if (!$acc || !password_verify($current, $acc['passwordHash'])) Http::error('現在のパスワードが違います', 400);
-    Db::exec('UPDATE admin_account SET passwordHash = ? WHERE id = ?', [password_hash($next, PASSWORD_BCRYPT), $acc['id']]);
+    if ($p = Auth::passwordProblem($next, (string)$acc['code'])) Http::error($p, 400);
+    if ($next === $current) Http::error('今のパスワードと違うものにしてください', 400);
+    Db::exec('UPDATE admin_account SET passwordHash = ?, mustChange = 0 WHERE id = ?', [password_hash($next, PASSWORD_BCRYPT), $acc['id']]);
     // ほかのパソコン・スマホのログインは無効にして、この画面だけ新しいログインにする
     Auth::revoke('id = ?', [$acc['id']]);
     Auth::setSessionCookie(['accountId' => $s['accountId'], 'role' => $s['role'], 'storeId' => $s['storeId'], 'code' => $s['code']]);
@@ -1425,6 +1430,7 @@ function patient_no(string $v): string
 /** 取り込み済みの件数と日時 */
 function adm_patients_get(): never
 {
+    AccessLog::view('患者一覧');
     $ctx = Auth::context();
     $n = (int)Db::one('SELECT COUNT(*) AS n FROM patient_card WHERE storeId = ?', [$ctx['store']['id']])['n'];
     $at = Db::one('SELECT patientsImportedAt FROM store WHERE id = ?', [$ctx['store']['id']])['patientsImportedAt'] ?? null;
@@ -1552,6 +1558,7 @@ function adm_cell_phone_put(): never
  */
 function adm_find_get(): never
 {
+    AccessLog::view('予約を探す', false);
     $ctx = Auth::context();
     $sid = $ctx['store']['id'];
     $q = trim(mb_convert_kana((string)Http::query('q', ''), 'asn', 'UTF-8'));
@@ -1584,7 +1591,7 @@ function adm_find_get(): never
             if (Text::isContinuationText((string)$c['text']) || !Availability::isPatientText($c['text'])) continue;
             if ($c['rId']) $seenRes[$c['rId']] = true;
             $rows[] = ['date' => $c['date'], 'time' => (int)$c['time'], 'bed' => (int)$c['bed'], 'text' => $c['text'], 'source' => $c['rId'] ? 'WEB' : ($c['phone'] ? 'PHONE' : 'GRID'),
-                'phone' => Text::formatJpPhone($c['rPhone'] ?? $c['phone'] ?? ''), 'status' => 'BOOKED', 'visited' => (bool)$c['visited']];
+                'phone' => Text::maskPhone($c['rPhone'] ?? $c['phone'] ?? ''), 'resId' => $c['rId'] ?: null, 'status' => 'BOOKED', 'visited' => (bool)$c['visited']];
         }
     }
     // WEB 予約（取り消し済みも。診察券番号で入れた WEB 予約も）
@@ -1596,7 +1603,7 @@ function adm_find_get(): never
         foreach (Db::all('SELECT id, date, time, bed, name, kind, phone, status FROM reservation WHERE storeId = ? AND date BETWEEN ? AND ? AND (' . implode(' OR ', $wc) . ') ORDER BY date ASC, time ASC LIMIT 200', $wp) as $r) {
             if (isset($seenRes[$r['id']])) continue;
             $rows[] = ['date' => $r['date'], 'time' => (int)$r['time'], 'bed' => (int)$r['bed'], 'text' => PublicApi::cellName($r['kind'], $r['name']), 'source' => 'WEB',
-                'phone' => Text::formatJpPhone($r['phone']), 'status' => $r['status'] === 'CANCELLED' ? 'CANCELLED' : 'MISSING', 'visited' => false];
+                'phone' => Text::maskPhone($r['phone']), 'resId' => $r['id'], 'status' => $r['status'] === 'CANCELLED' ? 'CANCELLED' : 'MISSING', 'visited' => false];
         }
     }
     usort($rows, fn($a, $b) => [$a['date'], $a['time']] <=> [$b['date'], $b['time']]);

@@ -8,6 +8,24 @@ final class PublicApi
     public const KINDS = ['NEW', 'ACCIDENT', 'RETURN', 'REVISIT'];
 
     /** 予約表の 1 枠目に書く文字 */
+    /**
+     * 患者様の画面に出すお名前（一部を伏せる）：名字（最初のまとまり）はそのまま、名前は 1 文字目だけ。
+     * 例：「見本 太郎」→「見本 太●」、「見本太郎」→「見本●●」、「みほん」→「み●●」
+     */
+    public static function maskName(string $name): string
+    {
+        $n = trim(preg_replace('/[\s\x{3000}]+/u', ' ', $name) ?? '');
+        if ($n === '') return '';
+        $parts = explode(' ', $n);
+        if (count($parts) >= 2) {
+            $first = array_shift($parts);
+            return $first . ' ' . implode(' ', array_map(fn($p) => mb_substr($p, 0, 1) . str_repeat('●', max(0, mb_strlen($p) - 1)), $parts));
+        }
+        $len = mb_strlen($n);
+        $keep = $len >= 4 ? 2 : 1;
+        return mb_substr($n, 0, $keep) . str_repeat('●', max(1, $len - $keep));
+    }
+
     public static function cellName(string $kind, string $name): string
     {
         return match ($kind) {

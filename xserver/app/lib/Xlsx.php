@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 final class Xlsx
 {
+    /** 表のいちばん上（題名の右）に足す「出したアカウント・日時」（個人情報の出力のとき） */
+    public static string $stamp = '';
+
     /** @param array<int, array<int, string|int|float|null>> $rows */
     public static function build(string $sheetName, string $title, array $header, array $rows): string
     {
@@ -48,7 +51,7 @@ final class Xlsx
             . '<sheetViews><sheetView workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
             . ($cols ? "<cols>$cols</cols>" : '')
             . '<sheetData>';
-        $sheet .= self::row(1, [$title], 0);
+        $sheet .= self::row(1, [self::$stamp !== '' ? $title . '　／　' . self::$stamp : $title], 0);
         $sheet .= self::row(2, $header, 1);
         $n = 3;
         foreach ($rows as $r) $sheet .= self::row($n++, $r, 0);

@@ -5,7 +5,37 @@ declare(strict_types=1);
 final class Migrate
 {
     /** この数字を上げたら run() に処理を足す */
-    private const VERSION = 77;
+    /** 個人情報の出力・表示の記録（だれが・いつ・何を・何件）。kind：export（出力）・view（一覧・検索）・phone（電話番号の表示）・alert（大量の出力・表示で止めた） */
+    public const ACCESS_LOG_DDL = "CREATE TABLE IF NOT EXISTS `access_log` (
+  `id` VARCHAR(32) NOT NULL,
+  `at` DATETIME NOT NULL,
+  `byCode` VARCHAR(40) NOT NULL,
+  `role` VARCHAR(10) NOT NULL,
+  `storeId` VARCHAR(32) NULL,
+  `kind` VARCHAR(10) NOT NULL,
+  `target` VARCHAR(60) NOT NULL,
+  `detail` VARCHAR(200) NOT NULL DEFAULT '',
+  `rowsCount` INT NOT NULL DEFAULT 0,
+  `ip` VARCHAR(45) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`),
+  KEY `idx_access_at` (`at`),
+  KEY `idx_access_kind` (`kind`, `at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+
+    /** 出力の確認（パスワードを入れ直した人にだけ、1 回かぎり・5 分の出力の許可と、ファイルのパスワード） */
+    public const EXPORT_TICKET_DDL = "CREATE TABLE IF NOT EXISTS `export_ticket` (
+  `token` CHAR(32) NOT NULL,
+  `accountId` VARCHAR(32) NOT NULL,
+  `path` VARCHAR(120) NOT NULL,
+  `filePw` VARCHAR(40) NOT NULL,
+  `fullPhone` TINYINT(1) NOT NULL DEFAULT 0,
+  `used` TINYINT(1) NOT NULL DEFAULT 0,
+  `createdAt` DATETIME NOT NULL,
+  PRIMARY KEY (`token`),
+  KEY `idx_ticket_created` (`createdAt`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+
+    private const VERSION = 78;
     public const API_KEY_DDL = "CREATE TABLE IF NOT EXISTS `api_key` (
   `id` VARCHAR(32) NOT NULL,
   `name` VARCHAR(40) NOT NULL,
@@ -550,6 +580,12 @@ SQL);
                 ] as $col => $def) {
                     if (!self::hasColumn($pdo, 'global_setting', $col)) $pdo->exec("ALTER TABLE `global_setting` ADD COLUMN `$col` $def");
                 }
+            }
+            if ($ver < 78) {
+                // 個人情報の出力・表示の記録、出力の確認（パスワードの再入力）、パスワードの変更のお願い
+                $pdo->exec(self::ACCESS_LOG_DDL);
+                $pdo->exec(self::EXPORT_TICKET_DDL);
+                if (!self::hasColumn($pdo, 'admin_account', 'mustChange')) $pdo->exec('ALTER TABLE `admin_account` ADD COLUMN `mustChange` TINYINT(1) NOT NULL DEFAULT 0');
             }
             $st = $pdo->prepare("REPLACE INTO app_meta (k, v) VALUES ('schema', ?)");
             $st->execute([self::VERSION]);

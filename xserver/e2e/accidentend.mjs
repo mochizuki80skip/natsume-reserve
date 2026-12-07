@@ -2,6 +2,7 @@
 // 例：BASE_URL=http://127.0.0.1:3003 HQ_PASSWORD=... CHROMIUM_PATH=... node e2e/accidentend.mjs
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
+import { exportFetch, openExport } from './exporthelper.mjs';
 import { skipWhatsNew } from './seen.mjs';
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003', O = new URL('./', import.meta.url).pathname + 'out-';
 const br = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
@@ -68,10 +69,10 @@ ok('詳しく：発生機序・各月の施術内容', (await hq.locator('table'
 await hq.getByRole('button', { name: '年ごと' }).click(); await hq.waitForTimeout(600);
 ok('年ごと：月ごとの件数も出る', (await hq.getByRole('group', { name: '件数' }).textContent()).includes(`${Number(ym.slice(5))}月 2`));
 await hq.screenshot({ path: O + 'accidentend-hq.png', fullPage: true });
-ok('Excel で保存', (await hq.evaluate(async (p) => (await fetch(`/api/admin/accident-ends/export?unit=year&period=${p}`)).headers.get('content-type'), ym.slice(0, 4))).includes('spreadsheet'));
+{ const x = await exportFetch(hq, `/api/admin/accident-ends/export?unit=year&period=${ym.slice(0, 4)}`, process.env.HQ_PASSWORD ?? 'hq-pass'); ok('Excel で保存（パスワード付き）', x.status === 200 && x.type.includes('spreadsheet') && openExport(x.body, x.filePassword).text.includes('終了報告')); }
 await api(hq, 'PUT', '/api/admin/hq/areas', { areas: [{ name: '見本エリア', stores: ['S002'] }] });
-await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mgae', name: '見本 MG', password: 'mgpass123', role: 'mg', area: '見本エリア' });
-const mg = await login('', 'mgpass123', 'mgae');
+await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mgae', name: '見本 MG', password: 'Mgpass-2026a', role: 'mg', area: '見本エリア' });
+const mg = await login('', 'Mgpass-2026a', 'mgae');
 r = (await api(mg, 'GET', `/api/admin/accident-ends?unit=month&period=${ym}`))[1];
 ok('MG：全店を見られる・管轄外は取り消せない', r.rows.length === 2 && r.rows.every((x) => !x.canDelete));
 ok('MG のメニューに終了報告', (await mg.locator('a[href="/admin/accident-ends"]').count()) >= 1);

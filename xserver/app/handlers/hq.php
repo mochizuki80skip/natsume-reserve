@@ -225,7 +225,7 @@ function hq_stores_post(): never
     $phone = trim((string)($b['phone'] ?? ''));
     $password = (string)($b['password'] ?? '');
     if ($name === '' || mb_strlen($name) > 50 || $phone === '' || mb_strlen($phone) > 20) Http::error('入力内容を確認してください', 400);
-    if (strlen($password) < 8) Http::error('パスワードは8文字以上', 400);
+    if ($p = Auth::passwordProblem($password, $code)) Http::error($p, 400);
     if (Db::one('SELECT id FROM admin_account WHERE code = ?', [$code])) Http::error('この店舗コードは既に使われています', 409);
     Db::transaction(function () use ($code, $name, $phone, $password) {
         $id = Db::newId();
@@ -326,8 +326,8 @@ function hq_stores_put(): never
         Db::exec('UPDATE store SET hoursOverride = NULL WHERE id = ?', [$store['id']]);
     } elseif ($action === 'reset') {
         $password = (string)($b['password'] ?? '');
-        if (strlen($password) < 8) Http::error('パスワードは8文字以上', 400);
-        Db::exec('UPDATE admin_account SET passwordHash = ? WHERE storeId = ? AND role = ?', [password_hash($password, PASSWORD_BCRYPT), $store['id'], 'store']);
+        if ($p = Auth::passwordProblem($password, (string)$store['code'])) Http::error($p, 400);
+        Db::exec('UPDATE admin_account SET passwordHash = ?, mustChange = 1 WHERE storeId = ? AND role = ?', [password_hash($password, PASSWORD_BCRYPT), $store['id'], 'store']);
         Auth::revoke('storeId = ? AND role = ?', [$store['id'], 'store']); // 今ログインしている画面も使えなくする
     } else {
         Http::error('bad request', 400);
@@ -751,7 +751,14 @@ function hq_setup_check(): never
         if ($acc && password_verify('password', (string)$acc['passwordHash'])) $add('password', '店舗のパスワードが初期のままです', '本部の店舗一覧の「PW再設定」で変えてください（初期のままだと、ほかの人がログインできてしまいます）。');
         $out[] = ['code' => $st['code'], 'name' => $st['name'], 'issues' => $ng];
     }
-    Http::json(['stores' => $out, 'checkedAt' => Time::nowJstDateTime()]);
+    // サーバー：設定ファイル（データベースの合言葉が入っている）は本人だけが読める権限（600 か 400）に
+    $server = [];
+    $cfg = dirname(__DIR__) . '/config.php';
+    if (is_file($cfg)) {
+        $perm = fileperms($cfg) & 0777;
+        if ($perm & 0077) $server[] = ['key' => 'configPerm', 'label' => '設定ファイル（app/config.php）の権限が ' . sprintf('%o', $perm) . ' です', 'fix' => 'サーバーパネルの「ファイルマネージャ」で app/config.php の権限（パーミッション）を「600」にしてください（本人だけが読める）。'];
+    }
+    Http::json(['stores' => $out, 'server' => $server, 'checkedAt' => Time::nowJstDateTime()]);
 }
 
 /** 本部：相談 LINE のバナーが押された回数（直近 6 か月。月ごと・店舗えらびページ／各店舗の予約ページ） */

@@ -1,5 +1,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { revealPhone } from './PhoneReveal';
 import { useNavigate, useParams } from 'react-router-dom';
 import DatePicker from './DatePicker';
 import type { DayData } from '@/lib/types';
@@ -1128,7 +1129,7 @@ export default function DayGrid({ data, published, today, onRefresh, onEdited }:
                       return (
                         <td key={b} data-cell={k} className={`grid-cell border p-0 ${dragFrom === k ? 'opacity-40' : ''} ${dragOver === k && dragFrom && dragOver !== dragFrom ? (text.trim() && !(dragFrom && isOwnTwo(dragFrom, k)) ? 'outline-dashed outline-2 -outline-offset-2 outline-red-500' : 'outline-dashed outline-2 -outline-offset-2 outline-sky-600 !bg-sky-100') : ''} ${ranged ? 'bg-indigo-100' : bg} ${color?.dark && !ranged ? 'dark-cell' : ''} ${isSel || ranged ? 'outline outline-2 -outline-offset-2 outline-brand' : ''} ${st === 'visited' ? 'shadow-[inset_4px_0_0_#15803d]' : ''}`}
                           style={color && !ranged ? { background: color.bg } : undefined}
-                          title={web ? `WEB予約（${KIND_JA[web.kind] ?? web.kind}）${web.cardNo ? ` 診察券:${web.cardNo}` : ''} TEL:${web.phone}${web.group?.leader ? `　お連れ様：${web.group.leader}` : web.group?.others.length ? `　お連れ様あり（${web.group.others.map((o) => o.name).join('・')}）` : ''}` : undefined}>
+                          title={web ? `WEB予約（${KIND_JA[web.kind] ?? web.kind}）${web.cardNo ? ` 診察券:${web.cardNo}` : ''} TEL:${web.phone}（下4桁）${web.group?.leader ? `　お連れ様：${web.group.leader}` : web.group?.others.length ? `　お連れ様あり（${web.group.others.map((o) => o.name).join('・')}）` : ''}` : undefined}>
                           <div className={`relative flex items-center ${hasName ? 'has-check pr-4 max-sm:pr-2' : ''}`}>
                             {hasName && (
                               <button type="button" tabIndex={-1} onClick={() => toggleVisit(t, b)} aria-label={visited.has(k) ? '来院チェックを外す' : '来院チェック'}
@@ -1226,7 +1227,7 @@ export default function DayGrid({ data, published, today, onRefresh, onEdited }:
                                     <button type="button" className="block w-full px-3 py-1.5 text-left hover:bg-brand-light" onClick={() => fillBelow(t, b, '上記再来対応')}>下のセルに「上記再来対応」</button>
                                   </>
                                 )}
-                                {!web && <button type="button" className="block w-full px-3 py-1.5 text-left hover:bg-brand-light" onClick={() => { setMenu(null); setPhoneDlg({ time: t, bed: b, phoneOnly: { name: text, phone: formatJpPhone(phoneInfo.get(k) ?? '') } }); }}>📞 電話番号を入れる・直す</button>}
+                                {!web && <button type="button" className="block w-full px-3 py-1.5 text-left hover:bg-brand-light" onClick={async () => { setMenu(null); const cur = phoneInfo.get(k) ? await revealPhone(`date=${data.date}&time=${t}&bed=${b}`) : ''; if (cur === null) return; setPhoneDlg({ time: t, bed: b, phoneOnly: { name: text, phone: cur } }); }}>📞 電話番号を入れる・直す</button>}
                                 <div className="my-1 border-t" />
                                 <button type="button" className="block w-full px-3 py-1.5 text-left font-bold hover:bg-brand-light" onClick={() => openChange(t, b)}>キャンセル・予約変更…</button>
                                 <div className="my-1 border-t" />
@@ -1235,10 +1236,10 @@ export default function DayGrid({ data, published, today, onRefresh, onEdited }:
                             )}
                           </div>
                           {web && hasName && (
-                            <div className="no-print px-1 pb-0.5 text-[7px] leading-none tabular-nums text-slate-500" title="WEB予約の電話番号（印刷には出ません）">{formatJpPhone(web.phone)}{web.group?.leader && <span className="ml-1 font-bold text-sky-700" aria-label={`お連れ様：${web.group.leader}`}>お連れ様：{web.group.leader}</span>}</div>
+                            <div className="no-print px-1 pb-0.5 text-[7px] leading-none tabular-nums text-slate-500" title="WEB予約の電話番号の下 4 桁（全部は「予約・来院ログ」の「表示」で。印刷には出ません）">{web.phone}{web.group?.leader && <span className="ml-1 font-bold text-sky-700" aria-label={`お連れ様：${web.group.leader}`}>お連れ様：{web.group.leader}</span>}</div>
                           )}
                           {!web && hasName && phoneInfo.get(k) && (
-                            <div className="no-print px-1 pb-0.5 text-[7px] leading-none tabular-nums text-slate-500" title="電話予約の電話番号（印刷には出ません）">📞{formatJpPhone(phoneInfo.get(k))}</div>
+                            <div className="no-print px-1 pb-0.5 text-[7px] leading-none tabular-nums text-slate-500" title="電話予約の電話番号の下 4 桁（全部は右クリックの「電話番号を入れる・直す」で。印刷には出ません）">📞{phoneInfo.get(k)}</div>
                           )}
                         </td>
                       );

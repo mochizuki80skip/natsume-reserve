@@ -17,7 +17,7 @@ const api = (pg, m, u, b) => pg.evaluate(async ([m, u, b]) => { const r = await 
 const order = async () => (await api(hp, 'GET', '/api/admin/hq'))[1].stores.map((s) => s.code).join(',');
 
 // 準備：店舗を 2 つ足して、エリアに分ける
-await api(hp, 'POST', '/api/admin/hq/stores', { code: 'S003', name: '見本 東', phone: '055-000-0003', password: 'password' });
+await api(hp, 'POST', '/api/admin/hq/stores', { code: 'S003', name: '見本 東', phone: '055-000-0003', password: 'Higashi-2026a' });
 await api(hp, 'PUT', '/api/admin/hq/areas', { areas: [{ name: '静岡エリア', stores: ['S001', 'S002'] }, { name: '東部エリア', stores: ['S003'] }] });
 ok('エリアの順に並ぶ', (await order()) === 'S001,S002,S003', await order());
 
@@ -42,7 +42,7 @@ ok('本部専用はいちばん上', (await order()) === 'S003,S002,S001', await
 ok('本部専用の見出し', await hp.getByText('本部専用（本部の人だけが見る店舗）（1 店舗）').isVisible());
 const pub = await br.newPage();
 await pub.goto(`${B}/admin/login/S003`);
-const lg = await api(pub, 'POST', '/api/admin/login', { code: 'S003', password: 'password' });
+const lg = await api(pub, 'POST', '/api/admin/login', { code: 'S003', password: 'Higashi-2026a' });
 ok('本部専用の店舗は店舗のアカウントでログインできない', lg[0] === 403 && lg[1].error.includes('本部専用'), JSON.stringify(lg));
 const lg2 = await api(pub, 'POST', '/api/admin/login', { code: 'S002', password: 'password' });
 ok('ほかの店舗はログインできる', lg2[0] === 200);

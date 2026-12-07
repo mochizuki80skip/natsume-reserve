@@ -10,7 +10,7 @@ import CampaignBox, { type PublicCampaign } from '@/components/CampaignBox';
 const KIND_SHORT: Record<Kind, string> = { NEW: 'はじめて（ケガ・痛み・不調）', ACCIDENT: 'はじめて（交通事故）', RETURN: '現在通院中', REVISIT: '1ヶ月以上ぶりのご来院' };
 
 interface View {
-  state: 'BOOKED' | 'PAST' | 'CANCELLED' | 'ENDED';
+  state: 'BOOKED' | 'PAST' | 'CANCELLED' | 'ENDED'; // PAST は前の版（ご来院日の翌日まで見られたころ）の答え
   store: { code: string; name: string; phone: string };
   date?: string; time?: number; kind?: Kind; name?: string; daysLeft?: number;
   campaign?: PublicCampaign | null;
@@ -38,19 +38,22 @@ export default function ReservationView() {
     <main className="mx-auto max-w-lg px-3 pb-8 pt-4">
       <h1 className="text-lg font-bold">ご予約の確認</h1>
       <p className="mt-1 text-xs text-slate-600">※ このページの URL は他の人に教えないでください</p>
+      <p className="mt-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs leading-relaxed text-sky-900" role="note" aria-label="セキュリティ強化のお知らせ">
+        🔒 <b>セキュリティ強化のお知らせ</b>：個人情報を守るため、お名前の一部を伏せて表示しています。また、このページはご来院日の当日まで表示されます。
+      </p>
       <section className="mt-3 overflow-hidden rounded-lg border bg-white">
         <div className={`flex items-center justify-between px-4 py-2.5 text-white ${data.state === 'BOOKED' ? 'bg-brand' : 'bg-slate-500'}`}>
           <b className="text-sm">{head}</b>
           {badge && <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-brand-dark">{badge}</span>}
         </div>
         {data.state === 'ENDED' ? (
-          <p className="px-4 py-4 text-sm text-slate-600">予約日の翌日を過ぎたため、内容は表示されません。</p>
+          <p className="px-4 py-4 text-sm text-slate-600">ご来院日を過ぎたため、内容は表示されません（セキュリティのため、ご来院日の当日まで表示しています）。</p>
         ) : (
           <dl className="divide-y px-4 text-sm [&_dd]:whitespace-nowrap">
             <div className="flex gap-3 py-2.5"><dt className="w-14 shrink-0 text-slate-500">日時</dt><dd className={`text-[15px] font-bold ${data.state === 'CANCELLED' ? 'line-through' : ''}`}>{formatDateJa(data.date!)} {minToHm(data.time!)}〜</dd></div>
             <div className="flex gap-3 py-2.5"><dt className="w-14 shrink-0 text-slate-500">店舗</dt><dd>{store.name}</dd></div>
             <div className="flex gap-3 py-2.5"><dt className="w-14 shrink-0 text-slate-500">ご来院</dt><dd>{KIND_SHORT[data.kind!] ?? ''}</dd></div>
-            <div className="flex gap-3 py-2.5"><dt className="w-14 shrink-0 text-slate-500">お名前</dt><dd>{data.name} 様</dd></div>
+            <div className="flex gap-3 py-2.5"><dt className="w-14 shrink-0 text-slate-500">お名前</dt><dd>{data.name} 様<span className="ml-1 text-[11px] text-slate-500">（一部を伏せて表示）</span></dd></div>
           </dl>
         )}
       </section>
@@ -69,7 +72,7 @@ export default function ReservationView() {
       </a>
       <Link to={`/s/${encodeURIComponent(store.code)}`} className="mt-3 block rounded-lg bg-brand px-4 py-3 text-center text-base font-bold text-white no-underline">次回のご予約をとる</Link>
       <Link to={`/my?store=${encodeURIComponent(store.code)}`} className="mt-2 block text-center text-sm text-brand underline">この端末のご予約をすべて見る</Link>
-      <p className="mt-2 text-xs text-slate-500">このページは予約日の翌日まで見られます。</p>
+      <p className="mt-2 text-xs text-slate-500">このページはご来院日の当日まで見られます。</p>
       <PublicFooter />
     </main>
   );

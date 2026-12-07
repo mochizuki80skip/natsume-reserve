@@ -2,6 +2,7 @@
 // 例：BASE_URL=http://127.0.0.1:3003 HQ_PASSWORD=... CHROMIUM_PATH=... node e2e/accidentshq.mjs
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
+import { exportFetch, openExport } from './exporthelper.mjs';
 import { skipWhatsNew } from './seen.mjs';
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003';
 const br = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
@@ -32,7 +33,7 @@ await seed(s2, prev, '見本 次郎（初自）');
 // 本部・管轄MG のアカウント
 const hq = await login('', process.env.HQ_PASSWORD ?? 'hq-pass', 'HQ');
 await api(hq, 'PUT', '/api/admin/hq/areas', { areas: [{ name: '見本エリア', stores: ['S002'] }] });
-await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mg1', name: '見本 MG', password: 'mgpass123', role: 'mg', area: '見本エリア' });
+await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mg1', name: '見本 MG', password: 'Mgpass-2026a', role: 'mg', area: '見本エリア' });
 ok('本部メニューに「新自・新三（全店）」', (await hq.locator('a[href="/admin/hq/accidents"]').count()) >= 1);
 await hq.goto(`${B}/admin/hq/accidents?month=${ym}`); await hq.waitForSelector('table[aria-label="新自・新三（全店）"]');
 await hq.waitForTimeout(800);
@@ -46,9 +47,9 @@ ok('店舗ごとの未入力の件数', miss.includes('サンプル駅前院 2 �
 await hq.getByRole('group', { name: '店舗ごとの未入力' }).getByRole('button', { name: /サンプル駅前院/ }).click(); await hq.waitForTimeout(300);
 ok('押すとその店舗の未入力だけ', (await t.locator('tr').count()) === 2 && !(await t.textContent()).includes('太郎'));
 await hq.screenshot({ path: new URL('./out-accidents-hq.png', import.meta.url).pathname });
-ok('Excel', (await hq.evaluate(async (m) => (await fetch(`/api/admin/hq/accidents/export?month=${m}`)).headers.get('content-type'), ym)).includes('spreadsheet'));
+{ const x = await exportFetch(hq, `/api/admin/hq/accidents/export?month=${ym}`, process.env.HQ_PASSWORD ?? 'hq-pass'); ok('Excel（パスワード付き）', x.status === 200 && x.type.includes('spreadsheet') && openExport(x.body, x.filePassword).text.includes('新自')); }
 
-const mg = await login('', 'mgpass123', 'mg1');
+const mg = await login('', 'Mgpass-2026a', 'mg1');
 ok('管轄MG のメニューに「新自・新三（全店）」', (await mg.locator('a[href="/admin/hq/accidents"]').count()) >= 1);
 const mr = (await api(mg, 'GET', `/api/admin/hq/accidents?month=${ym}`))[1];
 ok('管轄MG は全店を見られる（管轄外の S001 も）', mr.rows.some((r) => r.store === 'S001') && mr.rows.some((r) => r.store === 'S002'));

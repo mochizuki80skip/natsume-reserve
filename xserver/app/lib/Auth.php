@@ -8,6 +8,27 @@ final class Auth
     public const STORE_COOKIE = 'bk_store'; // 本部アカウントが表示中の店舗コード
     private const MAX_AGE = 12 * 60 * 60;
     private const MAX_LIFETIME = 30 * 86400; // 使っていても、ログインから 30 日たったらログインし直す
+    /** 操作がないまま、この秒数がたったらログアウト（本部・管轄MG・経理 30 分、店舗 2 時間） */
+    public const IDLE = ['hq' => 1800, 'mg' => 1800, 'acct' => 1800, 'store' => 7200];
+
+    /**
+     * パスワードの決まり：12 文字以上・英字と数字など 2 種類以上・ID（店舗コード）や「password」などの簡単なものは使えない。
+     * 問題があればその説明、なければ null
+     */
+    public static function passwordProblem(string $pw, string $code = ''): ?string
+    {
+        if (mb_strlen($pw) < 12) return 'パスワードは 12 文字以上にしてください';
+        if (mb_strlen($pw) > 72) return 'パスワードは 72 文字までにしてください';
+        $kinds = (int)(bool)preg_match('/[a-z]/', $pw) + (int)(bool)preg_match('/[A-Z]/', $pw) + (int)(bool)preg_match('/[0-9]/', $pw) + (int)(bool)preg_match('/[^a-zA-Z0-9]/', $pw);
+        if ($kinds < 2) return '英字（大文字・小文字）・数字・記号のうち 2 種類以上を混ぜてください';
+        $low = mb_strtolower($pw);
+        if ($code !== '' && str_contains($low, mb_strtolower($code))) return 'ID（店舗コード）を含むパスワードは使えません';
+        foreach (['password', 'passw0rd', 'qwerty', 'abcdef', '123456', 'natsume', 'hachimaru', '80skip', 'yoyaku', 'admin'] as $w) {
+            if (str_contains($low, $w)) return '「' . $w . '」のような推測されやすい文字を含むパスワードは使えません';
+        }
+        if (preg_match('/^(.)\1+$/u', $pw)) return '同じ文字のくり返しは使えません';
+        return null;
+    }
 
     private static ?array $session = null;
     private static bool $sessionLoaded = false;
@@ -43,7 +64,7 @@ final class Auth
         if (!in_array($j['role'], ['store', 'hq', 'mg', 'acct'], true)) return null;
         $iat = (int)($j['iat'] ?? ((int)$j['exp'] - self::MAX_AGE));
         if ($iat + self::MAX_LIFETIME < time()) return null;
-        return ['accountId' => (string)$j['accountId'], 'role' => $j['role'], 'storeId' => isset($j['storeId']) ? (string)$j['storeId'] : null, 'code' => (string)($j['code'] ?? ''), 'exp' => (int)$j['exp'], 'iat' => $iat, 'sv' => (int)($j['sv'] ?? 0)];
+        return ['accountId' => (string)$j['accountId'], 'role' => $j['role'], 'storeId' => isset($j['storeId']) ? (string)$j['storeId'] : null, 'code' => (string)($j['code'] ?? ''), 'exp' => (int)$j['exp'], 'iat' => $iat, 'sv' => (int)($j['sv'] ?? 0), 'la' => (int)($j['la'] ?? $iat)];
     }
 
     public static function session(): ?array
@@ -57,7 +78,7 @@ final class Auth
     /** ログイン時：アカウントの sessVer（パスワードを変えたら増える）を入れて発行する */
     public static function setSessionCookie(array $s): void
     {
-        $s += ['iat' => time()];
+        $s += ['iat' => time(), 'la' => time()];
         if (!isset($s['sv'])) $s['sv'] = (int)(Db::one('SELECT sessVer FROM admin_account WHERE id = ?', [$s['accountId']])['sessVer'] ?? 0);
         setcookie(self::SESSION_COOKIE, self::sign($s), [
             'expires' => time() + self::MAX_AGE, 'path' => '/', 'httponly' => true, 'secure' => Http::secureCookie(), 'samesite' => 'Lax',
@@ -82,9 +103,19 @@ final class Auth
         // 毎回、アカウントが使えるか確かめる：停止・種類の変更・パスワードの変更（sessVer が増える）・店舗の停止で、次の操作から使えなくする
         if (!self::alive($s)) throw new HttpError(401, 'unauthorized');
         if ($s['role'] !== 'store' && !self::account()) throw new HttpError(401, 'unauthorized');
-        // 使っている間はログインを延長する（最後の延長から 1 時間たったら有効期限を 12 時間先に延ばす。ログインした時刻は変えない）
-        if (($s['exp'] ?? 0) - time() < self::MAX_AGE - 3600 && !headers_sent()) {
-            self::setSessionCookie(['accountId' => $s['accountId'], 'role' => $s['role'], 'storeId' => $s['storeId'], 'code' => $s['code'], 'iat' => $s['iat'], 'sv' => $s['sv']]);
+        // 操作がないまま決めた時間がたったらログアウト（席を外したパソコンからの盗み見・なりすましを防ぐ）
+        $now = time();
+        if ($now - (int)$s['la'] > (self::IDLE[$s['role']] ?? 1800)) {
+            if (!headers_sent()) self::clearSessionCookie();
+            throw new HttpError(401, 'idle');
+        }
+        // 最後に操作した時刻：画面からは「最後の操作から何秒か」（X-Idle）が届く。自動の読み直しは操作に数えない。届かない（画面を開いた・保存した）ときは今
+        $hdr = $_SERVER['HTTP_X_IDLE'] ?? null;
+        $act = ($hdr !== null && is_numeric($hdr)) ? $now - max(0, min((int)$hdr, 86400)) : $now;
+        $la = max((int)$s['la'], $act);
+        // 使っている間はログインを延長する（最後の延長から 1 時間たったら有効期限を 12 時間先に延ばす。ログインした時刻は変えない）。操作の時刻は 1 分ごとに書き直す
+        if ((($s['exp'] ?? 0) - $now < self::MAX_AGE - 3600 || $la - (int)$s['la'] >= 60) && !headers_sent()) {
+            self::setSessionCookie(['accountId' => $s['accountId'], 'role' => $s['role'], 'storeId' => $s['storeId'], 'code' => $s['code'], 'iat' => $s['iat'], 'sv' => $s['sv'], 'la' => $la]);
         }
         return $s;
     }

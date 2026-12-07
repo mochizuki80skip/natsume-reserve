@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 function karte_get(): never
 {
+    AccessLog::view('新患継続率');
     $ctx = Auth::context();
     $store = $ctx['store'];
     $today = Time::nowJst()['date'];
@@ -158,6 +159,7 @@ function karte_import(): never
 /** 集計用の行（氏名は返さない）。期間 from〜to。本部は全店、店舗アカウントは自店舗だけ */
 function hq_karte_get(): never
 {
+    AccessLog::view('新患・再来集計（本部）');
     $s = Auth::requireSession();
     $from = Http::query('from');
     $to = Http::query('to');
@@ -258,6 +260,7 @@ function hq_areas_put(): never
 function karte_export(): never
 {
     $ctx = Auth::context();
+    ExportGuard::begin('新患継続率');
     $store = $ctx['store'];
     $ym = Http::query('month');
     if (!Time::isValidMonth($ym)) Http::error('bad request', 400);
@@ -283,7 +286,7 @@ function karte_export(): never
     header('Cache-Control: no-store');
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     header("Content-Disposition: attachment; filename=\"karte_{$store['code']}_{$ym}.xlsx\"; filename*=UTF-8''$jaName.xlsx");
-    echo $bytes;
+    echo ExportGuard::finish($bytes, '新患継続率', count($out), $ctx['store']['id']);
     exit;
 }
 
@@ -333,6 +336,7 @@ function accidents_rows(string $ym): array
 
 function hq_accidents(): never
 {
+    AccessLog::view('新自・新三（全店）');
     accidents_auth();
     $ym = Http::query('month', substr(Time::nowJst()['date'], 0, 7));
     if (!Time::isValidMonth($ym)) Http::error('bad month', 400);
@@ -360,6 +364,7 @@ function accidents_plan_put(): never
 function hq_accidents_export(): never
 {
     accidents_auth();
+    ExportGuard::begin('新自・新三（全店）');
     $ym = Http::query('month', substr(Time::nowJst()['date'], 0, 7));
     if (!Time::isValidMonth($ym)) Http::error('bad month', 400);
     [$rows] = accidents_rows($ym);
@@ -371,7 +376,7 @@ function hq_accidents_export(): never
     header('Cache-Control: no-store');
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     header("Content-Disposition: attachment; filename=\"accidents.xlsx\"; filename*=UTF-8''" . rawurlencode('新自新三_' . $ym) . '.xlsx');
-    echo $bytes;
+    echo ExportGuard::finish($bytes, '新自・新三（全店）', count($list), null);
     exit;
 }
 

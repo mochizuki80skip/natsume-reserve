@@ -42,6 +42,13 @@ final class Text
     }
 
     /** +819012345678 / 09012345678 → 090-1234-5678 */
+    /** 電話番号の下 4 桁だけ（例：…5678）。番号がなければ空 */
+    public static function maskPhone(?string $p): string
+    {
+        $d = preg_replace('/\D/', '', (string)$p) ?? '';
+        return $d === '' ? '' : '…' . substr($d, -4);
+    }
+
     public static function formatJpPhone(?string $p): string
     {
         $raw = trim($p ?? '');

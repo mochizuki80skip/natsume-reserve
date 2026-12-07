@@ -94,7 +94,7 @@ export default function AccountsPage() {
                 <td className="px-3 py-2 text-xs">{a.lastLoginAt || '－'}</td>
                 {can && (
                   <td className="whitespace-nowrap px-3 py-2">
-                    <button type="button" onClick={() => { const pw = prompt(`${a.name}（${a.code}）の新しいパスワード（8文字以上）`); if (pw) act({ id: a.id, password: pw }, 'パスワードを再設定しました。本人に伝えてください。'); }} className="mr-1 rounded border px-2 py-0.5 text-xs">PW再設定</button>
+                    <button type="button" onClick={() => { const pw = prompt(`${a.name}（${a.code}）の新しいパスワード（12文字以上・英字と数字など2種類以上）`); if (pw) act({ id: a.id, password: pw }, "パスワードを再設定しました。本人に伝えてください（本人が最初のログインで変更します）。"); }} className="mr-1 rounded border px-2 py-0.5 text-xs">PW再設定</button>
                     {!a.owner && a.id !== data.me.id && (
                       <button type="button" onClick={() => (a.active ? confirm(`${a.name} さんのアカウントを停止しますか？（すぐにログインできなくなります）`) : true) && act({ id: a.id, active: !a.active }, a.active ? '停止しました' : '再開しました')}
                         className={`rounded border px-2 py-0.5 text-xs ${a.active ? 'border-red-300 text-red-700' : ''}`}>{a.active ? '停止' : '再開'}</button>
@@ -114,7 +114,7 @@ export default function AccountsPage() {
           <div className="flex flex-wrap items-end gap-2">
             <label className="text-xs">名前<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required maxLength={30} placeholder="例）山田 MG" className="mt-0.5 block w-36 rounded border px-2 py-1 text-sm" /></label>
             <label className="text-xs">ID（英数字）<input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} required pattern="[A-Za-z0-9_\-]{2,20}" placeholder="例）yamada" className="mt-0.5 block w-32 rounded border px-2 py-1 font-mono text-sm" /></label>
-            <label className="text-xs">初期パスワード（8文字以上）<input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required minLength={8} className="mt-0.5 block w-40 rounded border px-2 py-1 text-sm" /></label>
+            <label className="text-xs">初期パスワード（12文字以上・英字と数字など2種類以上。本人が最初のログインで変更します）<input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required minLength={12} className="mt-0.5 block w-40 rounded border px-2 py-1 text-sm" /></label>
             <label className="text-xs">種類
               <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Account['role'], canManage: false, canStaffing: e.target.value === 'acct' ? false : f.canStaffing })} aria-label="アカウントの種類" className="mt-0.5 block rounded border px-2 py-1 text-sm">
                 <option value="hq">本部</option><option value="mg">管轄MG</option><option value="acct">経理</option>

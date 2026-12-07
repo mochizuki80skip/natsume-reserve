@@ -57,8 +57,8 @@ ok('本部：店舗を押すと一覧（理由も）', (await hs.textContent()).
 await hs.screenshot({ path: O + 'jibai-unclaimed-hq.png' });
 ok('本部は理由を直せない（店舗が入れる）…ただし API は直せる権限のある人だけ', (await api(hq, 'PUT', '/api/admin/jibai/unclaimed', { id: r.stores[0].rows[0].id, reason: '本部メモ' }))[0] === 200);
 await api(hq, 'PUT', '/api/admin/hq/areas', { areas: [{ name: '見本エリア', stores: ['S002'] }] });
-await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mgju', name: '見本 MG', password: 'mgpass123', role: 'mg', area: '見本エリア' });
-const mg = await login('', 'mgpass123', 'mgju');
+await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mgju', name: '見本 MG', password: 'Mgpass-2026a', role: 'mg', area: '見本エリア' });
+const mg = await login('', 'Mgpass-2026a', 'mgju');
 r = (await api(mg, 'GET', '/api/admin/jibai/unclaimed'))[1];
 ok('MG：店舗ごとの人数が見える', r.stores.find((s) => s.code === 'S001').count === 1);
 ok('MG：管轄外の理由は直せない', (await api(mg, 'PUT', '/api/admin/jibai/unclaimed', { id: r.stores.find((s) => s.code === 'S001').rows[0].id, reason: 'x' }))[0] === 403);

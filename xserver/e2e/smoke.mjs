@@ -103,7 +103,7 @@ ok('チェックを入れると覚える', (await page.evaluate(() => JSON.parse
 await page.getByRole('link', { name: 'ご予約の確認ページを開く' }).click();
 await page.waitForSelector('text=ご予約中', { timeout: 15000 });
 const viewText = await page.textContent('main');
-ok('確認ページに日時と名前', viewText.includes('テスト 太郎 様') && !viewText.includes('＊') && /月.*日/.test(viewText) && viewText.includes('現金のみ'), viewText.slice(0, 120));
+ok('確認ページに日時と名前', viewText.includes('テスト 太● 様') && viewText.includes('セキュリティ強化のお知らせ') && !viewText.includes('＊') && /月.*日/.test(viewText) && viewText.includes('現金のみ'), viewText.slice(0, 120));
 ok('確認ページの URL は推測できない長さ', /\/r\/[0-9a-f]{32}$/.test(page.url()), page.url());
 ok('合言葉が違えば見つからない', (await fetch(`${BASE}/api/public-reservation/${'0'.repeat(32)}`)).status === 404);
 // 同じ端末の 2 回目：前回の内容が入っている

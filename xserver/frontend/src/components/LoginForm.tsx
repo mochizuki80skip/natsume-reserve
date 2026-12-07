@@ -7,6 +7,7 @@ export default function LoginForm({ fixedCode }: { fixedCode?: string } = {}) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const expired = new URLSearchParams(window.location.search).get('expired') === '1';
+  const idle = new URLSearchParams(window.location.search).get('idle') === '1';
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -22,6 +23,7 @@ export default function LoginForm({ fixedCode }: { fixedCode?: string } = {}) {
 
   return (
     <form onSubmit={submit} className="rounded-lg border bg-white p-5">
+      {!error && idle && <p className="mb-3 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900">操作がない時間が続いたため、安全のためにログアウトしました。もう一度ログインしてください。ログイン後は元の画面に戻ります。</p>}
       {!error && expired && <p className="mb-3 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900">ログインの有効期限が切れたか、別の画面でログアウトされました。もう一度ログインしてください。ログイン後は元の画面に戻ります。</p>}
       {error && <p className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {fixedCode ? (

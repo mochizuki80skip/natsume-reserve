@@ -2,8 +2,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { formatDateJa, minToHm } from '@/lib/time';
+import PhoneReveal from './PhoneReveal';
 
-interface Row { date: string; time: number; bed: number; text: string; source: 'WEB' | 'PHONE' | 'GRID'; phone: string; status: 'BOOKED' | 'CANCELLED' | 'MISSING'; visited: boolean }
+interface Row { date: string; time: number; bed: number; text: string; source: 'WEB' | 'PHONE' | 'GRID'; phone: string; resId?: string | null; status: 'BOOKED' | 'CANCELLED' | 'MISSING'; visited: boolean }
 const SRC = { WEB: 'WEB予約', PHONE: '電話予約', GRID: '予約表に入力' } as const;
 
 export default function FindDialog({ onClose }: { onClose: () => void }) {
@@ -48,7 +49,7 @@ export default function FindDialog({ onClose }: { onClose: () => void }) {
                         <td className="px-2 py-1 text-center">{r.bed}</td>
                         <td className="px-2 py-1">{r.text}</td>
                         <td className="whitespace-nowrap px-2 py-1 text-xs">{SRC[r.source]}</td>
-                        <td className="whitespace-nowrap px-2 py-1 text-xs tabular-nums">{r.phone}</td>
+                        <td className="whitespace-nowrap px-2 py-1 text-xs tabular-nums" onClick={(e) => e.stopPropagation()}><PhoneReveal masked={r.phone} query={r.resId ? `res=${encodeURIComponent(r.resId)}` : `date=${r.date}&time=${r.time}&bed=${r.bed}`} /></td>
                         <td className="whitespace-nowrap px-2 py-1 text-xs">{r.status === 'CANCELLED' ? '取消' : r.status === 'MISSING' ? '予約表にありません' : r.visited ? '来院済み' : past ? '過ぎた予約' : '予約中'}</td>
                       </tr>
                     );

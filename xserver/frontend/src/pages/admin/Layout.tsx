@@ -1,5 +1,8 @@
 // 管理画面の共通枠（ヘッダー・店舗切替・メニュー）。未ログインならログイン画面へ
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import IdleLogout from '@/components/IdleLogout';
+import ExportGuardDialog from '@/components/ExportGuardDialog';
+import { ForcedPasswordChange, PasswordChangeBanner } from '@/components/PasswordChange';
 import { Link, Navigate, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import ClosureNotices from '@/components/ClosureNotices';
 import { goLogin, useFetch } from '@/lib/api';
@@ -125,8 +128,19 @@ export default function AdminLayout() {
   const acct = me.session.role === 'acct';
   const hq = me.session.role === 'hq';
   if (acct && !/^\/admin\/(acct|madoguchi|hq\/jibai|updates|guide)/.test(location.pathname)) return <Navigate to="/admin/acct" replace />;
+  const loginPath = me.session.role === 'store' ? `/admin/login/${encodeURIComponent(me.session.code)}` : '/admin/login';
+  // 本部・管轄MG・経理：決まりに合わない・本部が決めたパスワードは、変えるまでほかの画面を使えない
+  if (me.passwordChange && me.session.role !== 'store') return <><IdleLogout minutes={me.idleMinutes ?? 30} loginPath={loginPath} /><ForcedPasswordChange onDone={reload} /></>;
   return (
     <div className="min-h-screen">
+      <IdleLogout minutes={me.idleMinutes ?? 30} loginPath={loginPath} />
+      <ExportGuardDialog role={me.session.role} />
+      {me.passwordChange && <PasswordChangeBanner onDone={reload} />}
+      {hq && (me.accessAlerts ?? 0) > 0 && (
+        <p className="no-print border-b border-red-300 bg-red-50 px-3 py-1.5 text-sm font-bold text-red-800" role="alert">
+          ⚠ 個人情報の大量の出力・表示を止めた警告が、直近 7 日に {me.accessAlerts} 件あります。<a href="/admin/hq#accessLog" className="underline">本部の設定の「個人情報の出力・表示の記録」</a>で確かめてください。
+        </p>
+      )}
       <UpdateBanner role={me.session.role} />
       <WhatsNew role={me.session.role} />
       <JibaiAlertDialog alert={me.jibaiAlert} role={me.session.role} today={me.today} />

@@ -4,6 +4,7 @@
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
+import { exportFetch, openExport } from './exporthelper.mjs';
 import { skipWhatsNew } from './seen.mjs';
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003';
 const DB = process.env.DB_NAME ?? 'booking';
@@ -52,8 +53,8 @@ ok('本部で入れた入力は「本部」のアカウントと出る', !!hqRow
 
 // ---------- 管轄MG のアカウントで ----------
 sql("DELETE FROM area WHERE name='見本エリア'; INSERT INTO area (id, name, storeCodes, sortOrder) VALUES ('arhist1', '見本エリア', 'S001', 99)");
-await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mgh1', name: '見本 管轄', password: 'mgpass123', role: 'mg', area: '見本エリア' });
-const mg = await login('', 'mgpass123', 'mgh1');
+await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mgh1', name: '見本 管轄', password: 'Mgpass-2026a', role: 'mg', area: '見本エリア' });
+const mg = await login('', 'Mgpass-2026a', 'mgh1');
 await mg.context().addCookies([{ name: 'bk_store', value: 'S001', url: B }]);
 const mgPut = await put(mg, 600, 5, '見本 MG書換');
 r = await logs(st);
@@ -92,8 +93,9 @@ const h2 = (await api(st, 'GET', `/api/admin/reservations?tab=history&from=${tod
 ok('「操作した日」で探しても出る', h2.filter.basis === 'op' && h2.rows.length >= h.rows.length - 0 && h2.rows.some((x) => x.kind === 'MOVE'), `${h2.rows.length}/${h.rows.length}`);
 const hq2 = (await api(st, 'GET', `/api/admin/reservations?tab=history&from=${D}&to=${D}&basis=date&q=${encodeURIComponent('本部入力')}`))[1];
 ok('氏名で絞り込める', hq2.rows.length >= 1 && hq2.rows.every((x) => (x.before + x.after).includes('本部入力')), JSON.stringify(hq2.rows.map((x) => x.after)));
-const csv = await st.evaluate(async (u) => (await fetch(u)).text(), `/api/admin/reservations/export?tab=history&from=${D}&to=${D}&basis=date&format=csv`);
-ok('CSV に保存できる（アカウントの列あり）', csv.includes('操作日時,アカウント,操作') && csv.includes('管轄MG：見本 管轄'));
+const csvx = await exportFetch(st, `/api/admin/reservations/export?tab=history&from=${D}&to=${D}&basis=date&format=xlsx`, 'password');
+const csv = openExport(csvx.body, csvx.filePassword).text;
+ok('Excel に保存できる（アカウントの列あり・出したアカウントと日時）', csv.includes('操作日時') && csv.includes('アカウント') && csv.includes('管轄MG：見本 管轄') && csv.includes('出力：店舗：S001'));
 
 // 画面
 await st.goto(`${B}/admin/reservations?tab=history&from=${D}&to=${D}&basis=date`);
@@ -113,8 +115,8 @@ ok('本部：店舗を選ぶとその店舗だけ', hs2.rows.every((x) => x.stor
 const mh = (await api(mg, 'GET', `/api/admin/hq/history?from=${D}&to=${D}&basis=date`))[1];
 ok('管轄MG：管轄の店舗の履歴が見られる', mh.rows.length > 0 && mh.rows.every((x) => x.store === storeName), String(mh.rows.length));
 ok('店舗のアカウントでは全店の履歴は見られない', (await api(st, 'GET', `/api/admin/hq/history?from=${D}&to=${D}`))[0] === 403);
-const hcsv = await hq.evaluate(async (u) => (await fetch(u)).text(), `/api/admin/hq/history/export?from=${D}&to=${D}&basis=date&format=csv`);
-ok('本部：CSV に店舗の列つきで保存できる', hcsv.includes('操作日時,店舗,アカウント'));
+const hx = await exportFetch(hq, `/api/admin/hq/history/export?from=${D}&to=${D}&basis=date&format=xlsx`, process.env.HQ_PASSWORD ?? 'hq-pass');
+ok('本部：Excel に店舗の列つきで保存できる', /操作日時\s+店舗\s+アカウント/.test(openExport(hx.body, hx.filePassword).text));
 await hq.goto(`${B}/admin`); await hq.waitForLoadState('networkidle');
 await hq.getByRole('link', { name: '変更履歴', exact: true }).click();
 await hq.waitForSelector('table[aria-label="変更履歴（全店）"]');

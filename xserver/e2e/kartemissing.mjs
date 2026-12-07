@@ -27,7 +27,7 @@ const s2 = await login('S002', 'password');
 await add(s2, { kind: 'ACCIDENT', name: '見本 別店' });
 const hq = await login('', process.env.HQ_PASSWORD ?? 'hq-pass', 'HQ');
 await api(hq, 'PUT', '/api/admin/hq/areas', { areas: [{ name: '見本エリア', stores: ['S001'] }] });
-await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mgk1', name: '見本 MG', password: 'mgpass123', role: 'mg', area: '見本エリア' });
+await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mgk1', name: '見本 MG', password: 'Mgpass-2026a', role: 'mg', area: '見本エリア' });
 
 // ---- 店舗：「⚠ 未入力 1件」を押すと中身
 await s1.goto(`${B}/admin/karte?month=${M}`); await s1.waitForLoadState('networkidle');
@@ -41,7 +41,7 @@ ok('メニューの「新患継続率」に未入力の数（今月・先月）'
 await s1.screenshot({ path: O + 'karte-missing-store.png', clip: { x: 0, y: 0, width: 1300, height: 360 } });
 
 // ---- 管轄MG：管轄店舗（S001）の未入力だけ。氏名は出さない
-const mg = await login('', 'mgpass123', 'mgk1');
+const mg = await login('', 'Mgpass-2026a', 'mgk1');
 await mg.goto(`${B}/admin/hq/karte`); await mg.waitForLoadState('networkidle');
 const reg = mg.getByRole('region', { name: '未入力のある店舗' });
 let t = await reg.textContent();

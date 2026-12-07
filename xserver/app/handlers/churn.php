@@ -32,6 +32,7 @@ function churn_clean(array $patch, bool &$auto): array
 
 function churn_get(): never
 {
+    AccessLog::view('離反者リスト');
     $ctx = Auth::context();
     $store = $ctx['store'];
     $ym = Http::query('month');
@@ -115,6 +116,7 @@ function churn_card_rate(): never
 /** 患者様を調べる（?q=氏名かカルテNo）：システムが見ている来院と、離反の見え方 */
 function churn_lookup(): never
 {
+    AccessLog::view('離反の確かめ', false);
     $ctx = Auth::context();
     $r = Churn::lookup($ctx['store'], (string)Http::query('q', ''));
     if (isset($r['error'])) Http::error($r['error'], 400);
@@ -175,6 +177,7 @@ function churn_import(): never
 function churn_export(): never
 {
     $ctx = Auth::context();
+    ExportGuard::begin('離反者リスト');
     $store = $ctx['store'];
     $ym = Http::query('month');
     if (!Time::isValidMonth($ym)) Http::error('bad request', 400);
@@ -189,7 +192,7 @@ function churn_export(): never
     header('Cache-Control: no-store');
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     header("Content-Disposition: attachment; filename=\"churn_{$store['code']}_{$ym}.xlsx\"; filename*=UTF-8''$ja.xlsx");
-    echo $bytes;
+    echo ExportGuard::finish($bytes, '離反者リスト', count($rows), $ctx['store']['id']);
     exit;
 }
 

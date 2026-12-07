@@ -16,6 +16,7 @@ require_once __DIR__ . '/handlers/report.php';
 require_once __DIR__ . '/handlers/stats.php';
 require_once __DIR__ . '/handlers/accidentend.php';
 require_once __DIR__ . '/handlers/marke.php';
+require_once __DIR__ . '/handlers/security.php';
 
 /** @return array<int, array{0:string,1:string,2:callable}> [メソッド, 正規表現, 関数] */
 function route_table(): array
@@ -111,6 +112,9 @@ function route_table(): array
         ['POST', '#^/api/line/webhook$#', 'line_webhook'],
         ['GET', '#^/api/admin/special-days$#', 'adm_special_days_get'],
         ['PUT', '#^/api/admin/cell-phone$#', 'adm_cell_phone_put'],
+        ['POST', '#^/api/admin/export-ticket$#', 'sec_export_ticket'],
+        ['GET', '#^/api/admin/phone-reveal$#', 'sec_phone_reveal'],
+        ['GET', '#^/api/admin/hq/access-log$#', 'sec_access_log'],
         ['GET', '#^/api/admin/find$#', 'adm_find_get'],
         ['PUT', '#^/api/admin/special-days$#', 'adm_special_days_put'],
         ['DELETE', '#^/api/admin/special-days$#', 'adm_special_days_delete'],

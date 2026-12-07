@@ -2,6 +2,7 @@
 // 例：BASE_URL=http://127.0.0.1:3003 HQ_PASSWORD=... CHROMIUM_PATH=... node e2e/madoguchi.mjs
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
+import { exportFetch, openExport } from './exporthelper.mjs';
 import { skipWhatsNew } from './seen.mjs';
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003', O = new URL('./', import.meta.url).pathname + 'out-';
 const br = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
@@ -13,7 +14,7 @@ async function login(code, pass, user) {
   const p = await br.newPage({ viewport: { width: 1366, height: 900 } });
   p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept());
   if (user) { await p.goto(`${B}/admin/login`); await p.fill('input[autocomplete="username"]', user); } else await p.goto(`${B}/admin/login/${code}`);
-  await p.fill('input[type=password]', pass); await p.click('button[type=submit]'); await p.waitForURL(/admin\/(day|acct)/); await p.waitForTimeout(500);
+  await p.fill('input[type=password]', pass); await p.click('button[type=submit]'); await p.waitForURL(/admin\/(day|acct|hq)/); await p.waitForTimeout(500);
   return p;
 }
 const M = '2026-10', D = '2026-10-02'; // 10/2（金）
@@ -27,9 +28,9 @@ await goods.getByRole('button', { name: '商品を追加' }).click(); await hq.w
 await api(hq, 'PUT', '/api/admin/hq/goods', { name: '見本テープ', price: 330, cost: 64 });
 ok('商品 2 つ', (await api(hq, 'GET', '/api/admin/hq/goods'))[1].rows.length === 2);
 await api(hq, 'PUT', '/api/admin/hq/areas', { areas: [{ name: '見本エリア', stores: ['S002'] }] });
-ok('経理アカウント', (await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'keiri1', name: '見本 経理', password: 'keiripass1', role: 'acct' }))[0] === 200);
-ok('管轄MG はエリアが必要', (await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mg1', name: '見本 MG', password: 'mgpass123', role: 'mg' }))[0] === 400);
-ok('管轄MG アカウント', (await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mg1', name: '見本 MG', password: 'mgpass123', role: 'mg', area: '見本エリア' }))[0] === 200);
+ok('経理アカウント', (await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'keiri1', name: '見本 経理', password: 'Keiri-pass-2026', role: 'acct' }))[0] === 200);
+ok('管轄MG はエリアが必要', (await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mg1', name: '見本 MG', password: 'Mgpass-2026a', role: 'mg' }))[0] === 400);
+ok('管轄MG アカウント', (await api(hq, 'POST', '/api/admin/hq/accounts', { code: 'mg1', name: '見本 MG', password: 'Mgpass-2026a', role: 'mg', area: '見本エリア' }))[0] === 200);
 await hq.goto(`${B}/admin/hq/accounts`); await hq.waitForSelector('text=mg1');
 ok('アカウントの一覧に種類', (await hq.textContent('main')).includes('経理') && (await hq.textContent('main')).includes('管轄MG'));
 
@@ -84,14 +85,14 @@ m = (await api(sp, 'GET', `/api/admin/madoguchi?month=${M}`))[1];
 ok('返戻の行', m.henrei.length === 1 && m.henrei[0].patient === '見本 太郎' && m.henrei[0].amount === 11148 && !m.henrei[0].special);
 ok('店舗は経理確認できない', (await api(sp, 'PUT', '/api/admin/acct/madoguchi/check', { store: 'S001', month: M, checked: true }))[0] === 403);
 ok('店舗は一覧を見られない', (await api(sp, 'GET', `/api/admin/acct/madoguchi?month=${M}`))[0] === 403);
-const xr = await sp.evaluate(async (m) => { const r = await fetch(`/api/admin/madoguchi/export?month=${m}`); return [r.status, (await r.arrayBuffer()).byteLength]; }, M);
-ok('店舗の Excel', xr[0] === 200 && xr[1] > 1000);
+const xr = await exportFetch(sp, `/api/admin/madoguchi/export?month=${M}`, 'password');
+ok('店舗の Excel（パスワード付き）', xr.status === 200 && openExport(xr.body, xr.filePassword).text.includes('窓口'));
 
 // ---- 本部：売上目標
 ok('売上目標（本部）', (await api(hq, 'PUT', '/api/admin/acct/madoguchi/target', { store: 'S001', month: M, target: 3710000 }))[0] === 200);
 
 // ---- 経理：一覧・確認・見るだけ・ほかの画面は出ない
-const ac = await login('', 'keiripass1', 'keiri1');
+const ac = await login('', 'Keiri-pass-2026', 'keiri1');
 ok('経理はログインすると窓口集計', /\/admin\/acct/.test(ac.url()), ac.url());
 await ac.goto(`${B}/admin/acct?month=${M}`); // 月が変わっても 10 月を見る
 await ac.waitForSelector('table[aria-label="窓口集計の一覧"]');
@@ -119,7 +120,7 @@ await ac.goto(`${B}/admin/acct?month=${M}`); await ac.waitForSelector('table[ari
 ok('確認後に変更あり', (await ac.locator('tbody tr', { hasText: 'サンプル本店' }).textContent()).includes('確認後に変更あり'));
 
 // ---- 管轄MG：エリアの店舗だけ・店舗と同じことができる
-const mg = await login('', 'mgpass123', 'mg1');
+const mg = await login('', 'Mgpass-2026a', 'mg1');
 const me = (await api(mg, 'GET', '/api/admin/me'))[1];
 ok('管轄MG：最初はエリアの店舗・切り替えは全店（管轄外は見るだけの印）', me.store?.code === 'S002' && !me.store.readOnly && me.stores.length === 2 && me.stores.find((s) => s.code === 'S001').mine === false, JSON.stringify([me.store, me.stores]));
 ok('管轄MG：予約表を直せる', (await api(mg, 'PUT', '/api/admin/cells', { date: D, cells: [{ time: 540, bed: 1, text: '見本 MG入力' }] }))[0] === 200);
@@ -194,7 +195,7 @@ await hq.getByLabel('見本 経理 のアカウントの種類').selectOption('m
 const k2 = (await api(hq, 'GET', '/api/admin/hq/accounts'))[1].accounts.find((a) => a.code === 'keiri1');
 ok('画面で 経理 → 管轄MG に変える（エリアも入る）', k2.role === 'mg' && k2.area === '見本エリア', JSON.stringify(k2));
 ok('変えた人はログインし直し', (await api(ac, 'GET', '/api/admin/me'))[0] === 401);
-const ac2 = await login('', 'keiripass1', 'keiri1');
+const ac2 = await login('', 'Keiri-pass-2026', 'keiri1');
 ok('ログインし直すと管轄MG', (await api(ac2, 'GET', '/api/admin/me'))[1].session.role === 'mg');
 await api(hq, 'PUT', '/api/admin/hq/accounts', { id: keiri.id, role: 'hq' });
 ok('本部に変えるとエリアは外れる', (await api(hq, 'GET', '/api/admin/hq/accounts'))[1].accounts.find((a) => a.code === 'keiri1').area === '');

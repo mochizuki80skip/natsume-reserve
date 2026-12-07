@@ -105,6 +105,7 @@ function ae_rows(array $s): array
 
 function ae_get(): never
 {
+    AccessLog::view('終了報告');
     $s = Auth::requireSession();
     [$unit, $period, $rows, $stores, $areaOf] = ae_rows($s);
     Http::json(['unit' => $unit, 'period' => $period, 'rows' => $rows,
@@ -115,6 +116,7 @@ function ae_get(): never
 function ae_export(): never
 {
     $s = Auth::requireSession();
+    ExportGuard::begin('終了報告');
     [$unit, $period, $rows] = ae_rows($s);
     $header = ['申請日時', 'エリア', '店舗名', '患者氏名', '性別', '年齢', '職業', '事故日', '事故発生地域', '発生機序', '過失割合', '診断部位', '通院期間'];
     for ($i = 1; $i <= 12; $i++) $header[] = "{$i}ヶ月目";
@@ -126,7 +128,7 @@ function ae_export(): never
     header('Cache-Control: no-store');
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     header("Content-Disposition: attachment; filename=\"accident_end_{$period}.xlsx\"; filename*=UTF-8''" . rawurlencode("事故患者終了報告_{$label}") . '.xlsx');
-    echo $bytes;
+    echo ExportGuard::finish($bytes, '終了報告', count($out), null);
     exit;
 }
 

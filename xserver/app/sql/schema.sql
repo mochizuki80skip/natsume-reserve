@@ -81,7 +81,8 @@ CREATE TABLE IF NOT EXISTS `admin_account` (
   `canStaffing` TINYINT(1) NOT NULL DEFAULT 0, -- 1＝人員配置の人員基準を入れられる（本部・管轄MG。全店）
   `area` VARCHAR(40) NULL,                     -- 管轄MG（role = mg）の管轄エリアの名前
   `lastLoginAt` DATETIME NULL,
-  `sessVer` INT NOT NULL DEFAULT 0,             -- パスワードの変更・停止で増やし、ログイン中の画面も使えなくする
+  `sessVer` INT NOT NULL DEFAULT 0,
+  `mustChange` TINYINT(1) NOT NULL DEFAULT 0,   -- 本部が決めた・初期のパスワード：本人にパスワードの変更をお願いする             -- パスワードの変更・停止で増やし、ログイン中の画面も使えなくする
   `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -672,4 +673,34 @@ CREATE TABLE IF NOT EXISTS `marke_budget` (
   `amount` DECIMAL(10,1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`storeId`, `ym`),
   CONSTRAINT `fk_marke_budget_store` FOREIGN KEY (`storeId`) REFERENCES `store` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 個人情報の出力・表示の記録（だれが・いつ・何を・何件）
+CREATE TABLE IF NOT EXISTS `access_log` (
+  `id` VARCHAR(32) NOT NULL,
+  `at` DATETIME NOT NULL,
+  `byCode` VARCHAR(40) NOT NULL,
+  `role` VARCHAR(10) NOT NULL,
+  `storeId` VARCHAR(32) NULL,
+  `kind` VARCHAR(10) NOT NULL,
+  `target` VARCHAR(60) NOT NULL,
+  `detail` VARCHAR(200) NOT NULL DEFAULT '',
+  `rowsCount` INT NOT NULL DEFAULT 0,
+  `ip` VARCHAR(45) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`),
+  KEY `idx_access_at` (`at`),
+  KEY `idx_access_kind` (`kind`, `at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 出力の確認（パスワードを入れ直した人にだけ、1 回かぎり・5 分の出力の許可と、ファイルのパスワード）
+CREATE TABLE IF NOT EXISTS `export_ticket` (
+  `token` CHAR(32) NOT NULL,
+  `accountId` VARCHAR(32) NOT NULL,
+  `path` VARCHAR(120) NOT NULL,
+  `filePw` VARCHAR(40) NOT NULL,
+  `fullPhone` TINYINT(1) NOT NULL DEFAULT 0,
+  `used` TINYINT(1) NOT NULL DEFAULT 0,
+  `createdAt` DATETIME NOT NULL,
+  PRIMARY KEY (`token`),
+  KEY `idx_ticket_created` (`createdAt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

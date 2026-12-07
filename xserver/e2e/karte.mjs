@@ -46,8 +46,10 @@ ok('自動の行は、予約表も消す指定がないと削除できない', (
   ok('予約表の予約（2 枠目も）が消え、行は作り直されない', !c && !c2 && k2[1].rows.map((r) => r.kind).join() === 'NEW', JSON.stringify([c, c2, k2[1].rows.map((r) => r.kind)]));
   const log = await req('GET', `/api/admin/cell-log?date=${date}`);
   ok('消した予約は「元に戻す」の履歴に残る', JSON.stringify(log[1]).includes('鈴木 花子（初自）')); }
-const x = await fetch(`${B}/api/admin/karte/export?month=${ym}`, { headers: { cookie } });
-ok('Excel で保存できる', x.status === 200 && (x.headers.get('content-type') ?? '').includes('spreadsheetml'));
+const tk = await req('POST', '/api/admin/export-ticket', { password: 'password', path: '/api/admin/karte/export' });
+const x = await fetch(`${B}/api/admin/karte/export?month=${ym}&ticket=${tk[1].ticket}`, { headers: { cookie } });
+ok('Excel で保存できる（パスワードの入れ直しのあと）', x.status === 200 && (x.headers.get('content-type') ?? '').includes('spreadsheetml'));
+ok('同じ許可では 2 回出せない', (await fetch(`${B}/api/admin/karte/export?month=${ym}&ticket=${tk[1].ticket}`, { headers: { cookie } })).status === 403);
 
 cookie = '';
 await req('POST', '/api/admin/login', { code: 'HQ', password: process.env.HQ_PASSWORD ?? 'hqpass123' });
