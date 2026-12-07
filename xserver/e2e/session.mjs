@@ -54,7 +54,7 @@ ok('ログイン後は元の画面へ', true, p.url().replace(B, ''));
 
 // 本部は今までどおり全店
 const hq = await br.newContext(); const hp = await hq.newPage();
-await hp.goto(`${B}/admin/login`); await hp.fill('input[autocomplete="username"]', 'HQ'); await hp.fill('input[type=password]', process.env.HQ_PASSWORD ?? 'hq-pass'); await hp.getByRole('button', { name: 'ログイン' }).click(); await hp.waitForURL(/admin\/day/);
+await hp.goto(`${B}/admin/login`); await hp.fill('input[autocomplete="username"]', 'HQ'); await hp.fill('input[type=password]', process.env.HQ_PASSWORD ?? 'hq-pass'); await hp.getByRole('button', { name: 'ログイン' }).click(); await hp.waitForURL((u) => !u.pathname.includes("/login"));
 const [hs, hj] = await api(hp, 'GET', `/api/admin/hq/karte?from=${D.slice(0, 7)}-01&to=${D.slice(0, 7)}-28`);
 ok('本部は全店の行', hs === 200 && hj.rows.length === 2 && hj.stores.length >= 2, `rows=${hj?.rows?.length}`);
 await hp.goto(`${B}/admin/hq/karte`); await hp.waitForSelector('text=選択肢・エリアの設定');
