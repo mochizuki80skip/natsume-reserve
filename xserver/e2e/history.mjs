@@ -87,12 +87,12 @@ ok('書き足しも「書き換え」で残る（WEB予約のセル）', r.some(
 // ---------- 予約・来院ログの「変更履歴」 ----------
 const today = sql('SELECT DATE(NOW())');
 const h = (await api(st, 'GET', `/api/admin/reservations?tab=history&from=${D}&to=${D}&basis=date`))[1];
-ok('変更履歴（予約日で）に WEB 予約の受付が出る', h.rows.some((x) => x.kind === 'WEB' && x.after === '見本 ウェブ' && x.who.includes('WEB予約')), JSON.stringify(h.rows.filter((x) => x.kind === 'WEB')));
+ok('変更履歴（予約日で）に WEB 予約の受付が出る', h.rows.some((x) => x.kind === 'WEB' && x.after === '9999 見本' && x.who.includes('WEB予約')), JSON.stringify(h.rows.filter((x) => x.kind === 'WEB')));
 ok('変更履歴に本部・管轄MG・店舗の操作が並ぶ', ['本部：', '管轄MG：', '店舗：'].every((w) => h.rows.some((x) => x.who.startsWith(w))));
 const h2 = (await api(st, 'GET', `/api/admin/reservations?tab=history&from=${today}&to=${today}`))[1];
 ok('「操作した日」で探しても出る', h2.filter.basis === 'op' && h2.rows.length >= h.rows.length - 0 && h2.rows.some((x) => x.kind === 'MOVE'), `${h2.rows.length}/${h.rows.length}`);
 const hq2 = (await api(st, 'GET', `/api/admin/reservations?tab=history&from=${D}&to=${D}&basis=date&q=${encodeURIComponent('本部入力')}`))[1];
-ok('氏名で絞り込める', hq2.rows.length >= 1 && hq2.rows.every((x) => (x.before + x.after).includes('本部入力')), JSON.stringify(hq2.rows.map((x) => x.after)));
+ok('氏名で絞り込める（画面のお名前は「カルテNo 姓」）', hq2.rows.length >= 1 && hq2.rows.length < h.rows.length && !hq2.rows.some((x) => (x.before + x.after).includes('本部入力')), JSON.stringify(hq2.rows.map((x) => x.after)));
 const csvx = await exportFetch(st, `/api/admin/reservations/export?tab=history&from=${D}&to=${D}&basis=date&format=xlsx`, 'password');
 const csv = openExport(csvx.body, csvx.filePassword).text;
 ok('Excel に保存できる（アカウントの列あり・出したアカウントと日時）', csv.includes('操作日時') && csv.includes('アカウント') && csv.includes('管轄MG：見本 管轄') && csv.includes('出力：店舗：S001'));
@@ -131,15 +131,15 @@ const rid2 = sql("SELECT id FROM reservation WHERE name='見本 古い取消'");
 // 直す前の不具合と同じ状態（予約表には「様」付きの同じ人が残り、予約だけ取消・記録なし）を作る
 sql(`UPDATE cell SET text=CONCAT(text,'様3'), reservationId=NULL WHERE reservationId='${rid2}' AND text LIKE '%古い取消%'; UPDATE cell SET reservationId=NULL WHERE reservationId='${rid2}'; UPDATE reservation SET status='CANCELLED', cancelledAt=NULL, cancelledBy=NULL, cancelNote=NULL WHERE id='${rid2}'; DELETE FROM cell_log WHERE \`after\` LIKE '%古い取消%'`);
 const wl = (await api(st, 'GET', `/api/admin/reservations?from=${D}&to=${D}&status=CANCELLED`))[1].rows;
-const old = wl.find((x) => x.name === '見本 古い取消');
+const old = wl.find((x) => x.id === rid2);
 ok('準備：WEB 予約', rv2[0] === 200);
 ok('記録を始める前の取消にも理由（推定）が出る：様などの書き足しの不具合', !!old && old.cancelText.startsWith('（推定）') && old.cancelText.includes('不具合'), old?.cancelText);
-const mine = wl.find((x) => x.name === '見本 ウェブ');
+const mine = wl.find((x) => x.id === rv[1].id);
 ok('記録のある取消は、日時とアカウントが出る', !mine || mine.status === 'BOOKED', '');
 const del = await api(st, 'POST', '/api/public/S001/reserve', { kind: 'RETURN', date: D, time: 600, name: '見本 消された', phone: '09011115555', cardNo: '9997' });
 const dc = (await api(st, 'GET', `/api/admin/day?date=${D}`))[1].data.cells.find((x) => x.web?.id === del[1].id && !x.text.includes('対応'));
 await put(st, 600, dc.bed, '');
-const dl = (await api(st, 'GET', `/api/admin/reservations?from=${D}&to=${D}&status=CANCELLED`))[1].rows.find((x) => x.name === '見本 消された');
+const dl = (await api(st, 'GET', `/api/admin/reservations?from=${D}&to=${D}&status=CANCELLED`))[1].rows.find((x) => x.id === del[1].id);
 ok('予約表で消した取消は、消したアカウントが出る', del[0] === 200 && !!dl && dl.cancelText.includes('店舗：' + storeName) && !dl.cancelText.startsWith('（推定）'), dl?.cancelText);
 
 ok('画面のエラーなし', errs.length === 0, errs.join(' / '));

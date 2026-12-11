@@ -129,7 +129,7 @@ ok('churn：画面を開く前の API の離反数・分母も画面と同じ', 
 // 区分（新患・再来・既存）と「除く」は初回カルテ（中止・転院）を見て決める（画面と同じ。上で新患継続率の画面を直したので、今の API と画面で比べる）
 const coNow = (await stats(`churn?ym=${CY}&stores=S001`, KEY))[1].data[0];
 ok('churn：離反数・分母・離反率・除いた離反率が離反者リストの画面と一致', coNow.churned === ch.stats.count && coNow.base === ch.stats.active && coNow.churnRate === ch.stats.rate && coNow.excluded === ch.stats.excluded && coNow.churnRateEx === ch.stats.rateEx && coNow.churned >= 4, `${coNow.churned}/${coNow.base} ${coNow.churnRate} ${coNow.churnRateEx} vs ${JSON.stringify(ch.stats)}`);
-if (cd > 1) ok('churn：離反の日の当日の来院は離反・前日までの来院は継続（8 人中 7 人）', coNow.churned === 7 && coNow.base === 8 && ch.rows.some((r) => r.name.includes('八郎')) && !ch.rows.some((r) => r.name.includes('九郎')), `${coNow.churned}/${coNow.base}`);
+if (cd > 1) ok('churn：離反の日の当日の来院は離反・前日までの来院は継続（8 人中 7 人）', coNow.churned === 7 && coNow.base === 8 && ch.rows.some((r) => sql(`SELECT name FROM churn WHERE id='${r.id}'`).includes('八郎')) && !ch.rows.some((r) => sql(`SELECT name FROM churn WHERE id='${r.id}'`).includes('九郎')), `${coNow.churned}/${coNow.base}`);
 ok('churn：区分ごと（新患・再来・既存）が画面と一致・合計＝離反数', coNow.byKind.reduce((a, x) => a + x.churned, 0) === coNow.churned && ['新患', '再来', '既存'].every((l) => coNow.byKind.find((x) => x.label === l).churned === ch.rows.filter((r) => r.kind === l).length), JSON.stringify(coNow.byKind));
 // 中止にした人は除く方に（画面で管理を入れた内容が API にも）
 const target = ch.rows.find((r) => r.kind === '再来') ?? ch.rows[0];

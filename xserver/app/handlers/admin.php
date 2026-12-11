@@ -747,10 +747,11 @@ function adm_log_rows(array $store, array $f, int $take): array
     if ($f['status'] !== '') { $sql .= ' AND status = ?'; $params[] = $f['status']; }
     if ($f['q'] !== '') {
         $digits = preg_replace('/[^\d+]/', '', $f['q']);
-        $sql .= ' AND (name LIKE ? OR phone LIKE ? OR cardNo LIKE ?)';
+        $sql .= ' AND (name LIKE ? OR phone LIKE ? OR cardNo LIKE ? OR resNo = ?)';
         $params[] = '%' . $f['q'] . '%';
         $params[] = '%' . ($digits !== '' ? $digits : $f['q']) . '%';
         $params[] = '%' . $f['q'] . '%';
+        $params[] = preg_match('/^w-?(\d{4,5})$/i', $f['q'], $wm) ? $wm[1] : '-'; // 予約番号（W-4821）
     }
     $sql .= " ORDER BY createdAt DESC LIMIT $take";
     return Db::all($sql, $params);
@@ -825,13 +826,13 @@ function adm_reservations_get(): never
         if ($f['tab'] === 'web') {
             // 電話番号は下 4 桁だけ（全部は「表示」を押したときに。表示したことは記録する）
             $r['phoneText'] = Text::maskPhone($r['phone']);
-            $r['name'] = Pii::label($sid, (string)$r['name'], $r['cardNo'], $r['resNo'] ?? null); // お名前は「カルテNo 姓」
             $r['hasPhone'] = trim((string)$r['phone']) !== '';
             unset($r['phone']);
             $c = Campaign::forStore($r['campaign'] ?? null);
             $r['campaign'] = $c ? ['route' => $c['route'] ?? '', 'name' => $c['name'] ?? '', 'memo' => $c['memo'] ?? ''] : null;
             // 取消になったとき：いつ・どのアカウントで・何をして（記録を始める前の取消は空）
             $r['cancelText'] = $r['status'] === 'CANCELLED' ? (empty($r['cancelledAt']) ? '（推定）' : '') . adm_cancel_reason($r) : '';
+            $r['name'] = Pii::label($sid, (string)$r['name'], $r['cardNo'], $r['resNo'] ?? null); // お名前は「カルテNo 姓」（取消の理由を出したあとで）
         }
         return $r;
     }, $rows);

@@ -82,7 +82,7 @@ const fd = p.getByRole('dialog', { name: '予約を探す' });
 await fd.getByLabel('氏名または診察券番号').fill('3842'); await fd.getByRole('button', { name: '探す' }).click();
 await fd.locator('tbody tr').first().waitFor();
 const t = await fd.textContent();
-ok('診察券番号 → 氏名', t.includes('診察券番号 3842 → 見本 花子'));
+ok('診察券番号 → カルテNo と姓（フルネームは出さない）', t.includes('診察券番号 3842 → 3842 見本') && !t.includes('見本 花子'));
 ok('WEB 予約も予約表の名前も出る', t.includes('WEB予約') && t.includes('予約表に入力') && (await fd.locator('tbody tr').count()) === 2, t.slice(0, 200));
 await p.screenshot({ path: O + 'find.png', clip: { x: 200, y: 0, width: 960, height: 520 } });
 await fd.getByLabel('氏名または診察券番号').fill('電話一郎'); await fd.getByRole('button', { name: '探す' }).click();

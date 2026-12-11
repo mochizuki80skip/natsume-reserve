@@ -12,6 +12,8 @@ import { skipWhatsNew } from './seen.mjs';
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003';
 const DB = process.env.DB_NAME ?? 'booking';
 const sql = (q) => execSync(`mysql -uroot --default-character-set=utf8mb4 -N ${DB}`, { input: q }).toString().trim();
+// 画面・API のお名前は「カルテNo 姓」なので、確認ではデータベースのフルネームで見分ける
+const real = (r) => sql(`SELECT name FROM churn WHERE id='${r.id}'`);
 const br = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 skipWhatsNew(br);
 const p = await br.newPage({ viewport: { width: 1366, height: 900 } });
@@ -50,22 +52,22 @@ const get = async () => (await api('GET', `/api/admin/churn?month=${ym}`))[1];
 let d = await get();
 const names = d.rows.map((r) => r.name);
 ok('離反の日の前日に来院した方は離反にしない', !names.some((x) => x.includes('一郎')), JSON.stringify(names));
-ok('カルテNo の違い・氏名だけに分かれた来院でも 1 人 1 行（最後の来院から）', d.rows.filter((r) => r.name.includes('三郎')).length === 1 && d.rows.find((r) => r.name.includes('三郎'))?.lastVisit === `${prevYm}-20`, JSON.stringify(d.rows.filter((r) => r.name.includes('三郎')).map((r) => [r.cardNo, r.lastVisit])));
-const goro = d.rows.filter((r) => r.name.includes('五郎'));
+ok('カルテNo の違い・氏名だけに分かれた来院でも 1 人 1 行（最後の来院から）', d.rows.filter((r) => real(r).includes('三郎')).length === 1 && d.rows.find((r) => real(r).includes('三郎'))?.lastVisit === `${prevYm}-20`, JSON.stringify(d.rows.filter((r) => real(r).includes('三郎')).map((r) => [r.cardNo, r.lastVisit])));
+const goro = d.rows.filter((r) => real(r).includes('五郎'));
 ok('手で理由を入れた行は、見分け方が変わっても 2 行にしない（理由は残る）', goro.length === 1 && goro[0].reason === '見本の理由', JSON.stringify(goro.map((r) => [r.name, r.reason])));
-const shiro = d.rows.find((r) => r.name.includes('四郎'));
+const shiro = d.rows.find((r) => real(r).includes('四郎'));
 ok('あとで予約表に名前（来院チェックなし）を知らせる', shiro?.after?.uncheckedAfter === `${ym}-01`, JSON.stringify(shiro?.after));
-ok('次の予約がある方は離反から外す（下に別に出す）', !d.rows.some((r) => /六郎|七郎/.test(r.name)) && d.booked.some((r) => r.name.includes('六郎') && r.bookedDate === add(today, 3)) && d.booked.some((r) => r.name.includes('七郎')), JSON.stringify(d.booked.map((r) => [r.name, r.bookedDate])));
+ok('次の予約がある方は離反から外す（下に別に出す）', !d.rows.some((r) => /六郎|七郎/.test(real(r))) && d.booked.some((r) => real(r).includes('六郎') && r.bookedDate === add(today, 3)) && d.booked.some((r) => real(r).includes('七郎')), JSON.stringify(d.booked.map((r) => [r.name, r.bookedDate])));
 // 六郎：来院しないまま予約日が過ぎた → リストに戻る／七郎：予約どおり来院 → 外したまま
 sql(`UPDATE cell SET date = '${add(today, -1)}' WHERE storeId='${sid}' AND text='見本 六郎' AND visited = 0`);
 sql(`UPDATE cell SET date = '${add(today, -1)}', visited = 1 WHERE storeId='${sid}' AND text='見本 七郎' AND visited = 0`);
 d = await get();
-ok('来院しないまま予約日が過ぎたらリストに戻る', d.rows.some((r) => r.name.includes('六郎')) && !d.booked.some((r) => r.name.includes('六郎')), JSON.stringify(d.booked.map((r) => r.name)));
-ok('予約どおり来院したら外したまま', d.booked.some((r) => r.name.includes('七郎')) && !d.rows.some((r) => r.name.includes('七郎')));
-const hachi = d.rows.find((r) => r.name.includes('八郎'));
+ok('来院しないまま予約日が過ぎたらリストに戻る', d.rows.some((r) => real(r).includes('六郎')) && !d.booked.some((r) => real(r).includes('六郎')), JSON.stringify(d.booked.map((r) => r.name)));
+ok('予約どおり来院したら外したまま', d.booked.some((r) => real(r).includes('七郎')) && !d.rows.some((r) => real(r).includes('七郎')));
+const hachi = d.rows.find((r) => real(r).includes('八郎'));
 ok('離反の日の当日に来院した方は離反のまま（あとの来院は再来）', !!hachi && hachi.after?.returnedAt === `${ym}-14`, JSON.stringify(hachi?.after));
 const kyu = d.rows.filter((r) => r.cardNo === '9501');
-ok('患者一覧のフリガナで、ひらがなの来院も同じ番号につながる（1 人・最後の来院から）', kyu.length === 1 && kyu[0].lastVisit === `${prevYm}-16`, JSON.stringify(d.rows.filter((r) => /九子|きゅうこ/.test(r.name)).map((r) => [r.name, r.cardNo, r.lastVisit])));
+ok('患者一覧のフリガナで、ひらがなの来院も同じ番号につながる（1 人・最後の来院から）', kyu.length === 1 && kyu[0].lastVisit === `${prevYm}-16`, JSON.stringify(d.rows.filter((r) => /九子|きゅうこ/.test(real(r))).map((r) => [r.name, r.cardNo, r.lastVisit])));
 const before = d.stats.count;
 
 // 画面
@@ -74,10 +76,11 @@ ok('画面：あとで名前がある方の件数が出る', await p.getByLabel(
 ok('画面：行に「名前あり（チェックなし）」が出る', (await p.locator('table[aria-label="離反者リスト"]').innerText()).includes('名前あり（チェックなし）'));
 ok('画面：離反のあとに来院した方は「再来」', (await p.locator('table[aria-label="離反者リスト"]').innerText()).includes(`${Number(ym.slice(5))}/14 再来`));
 // 「離反ではない」
-const row = p.locator('table[aria-label="離反者リスト"] tbody tr:has(input[value="見本 四郎"])');
+// カルテNo のない方は「姓」だけで同じ表示になるため、行の順番で探す（画面は API と同じ順）
+const row = p.locator('table[aria-label="離反者リスト"] tbody tr:has(input[aria-label="患者氏名"])').nth(d.rows.findIndex((r) => r.id === shiro.id));
 await row.getByRole('button', { name: '離反ではない' }).click(); await p.waitForTimeout(1200);
 d = await get();
-ok('「離反ではない」で数えなくなる', d.stats.count === before - 1 && !d.rows.some((r) => r.name.includes('四郎')) && d.dismissed.some((r) => r.name.includes('四郎')), `${before}→${d.stats.count}`);
+ok('「離反ではない」で数えなくなる', d.stats.count === before - 1 && !d.rows.some((r) => real(r).includes('四郎')) && d.dismissed.some((r) => real(r).includes('四郎')), `${before}→${d.stats.count}`);
 ok('「離反ではない」にした方は下に出る', await p.getByText(/「離反ではない」にした方 1 名/).isVisible());
 await p.getByText(/「離反ではない」にした方/).click();
 await p.getByRole('button', { name: 'リストに戻す' }).click(); await p.waitForTimeout(1200);
@@ -89,7 +92,7 @@ await p.getByLabel('調べる氏名かカルテNo').fill('見本 四郎'); await
 const res = await p.locator('details[aria-label="患者様を調べる"]').innerText();
 ok('調べる：来院チェックのない日が分かる', res.includes('なし（数えていない）') && res.includes('離反者リストに載っています'), res.slice(0, 300));
 const lk = (await api('GET', `/api/admin/churn/lookup?q=9004`))[1];
-ok('調べる：カルテNo でも探せる', lk.rows.length === 1 && lk.rows[0].text.includes('三郎'), JSON.stringify(lk.rows));
+ok('調べる：カルテNo でも探せる', lk.rows.length === 1 && lk.rows[0].text === '9004 見本', JSON.stringify(lk.rows));
 ok('調べる：1 文字では探さない', (await api('GET', '/api/admin/churn/lookup?q=' + encodeURIComponent('見')))[0] === 400);
 ok('画面のエラーなし', errs.length === 0, errs.join(' / '));
 sql(`DELETE FROM cell WHERE id LIKE 'cf%'; DELETE FROM churn WHERE storeId='${sid}'`);

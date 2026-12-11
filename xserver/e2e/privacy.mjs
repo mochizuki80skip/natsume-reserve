@@ -76,7 +76,7 @@ await cp.getByRole('button', { name: 'この内容で予約する' }).click();
 await cp.waitForSelector('text=ご予約が確定しました', { timeout: 15000 });
 const sp = await br.newPage();
 await sp.goto(B + '/admin/login/S001'); await sp.fill('input[type=password]', 'password'); await sp.click('button[type=submit]'); await sp.waitForURL(/admin\/day/);
-const res = (await api(sp, 'GET', '/api/admin/reservations?status=all'))[1].rows.find((r) => r.name === '見本 媒子');
+const res = (await api(sp, 'GET', `/api/admin/reservations?status=all&q=${encodeURIComponent('見本 媒子')}`))[1].rows[0];
 await api(sp, 'PUT', '/api/admin/visit', { date: res.date, time: res.time, bed: res.bed, visited: true });
 const k = (await api(sp, 'GET', `/api/admin/karte?month=${res.date.slice(0, 7)}`))[1].rows.find((r) => r.name === '見本媒子');
 ok('新患継続率：きっかけ SNS・内訳 見本インスタ', k?.trig === 'SNS' && k?.trigDetail === '見本インスタ', JSON.stringify(k && [k.trig, k.trigDetail]));

@@ -64,7 +64,7 @@ ok('必須が欠けた申請はサーバーでも受けない', (await api(s1, '
 const hq = await login('', process.env.HQ_PASSWORD ?? 'hq-pass', 'HQ');
 await hq.goto(`${B}/admin/accident-ends`); await hq.waitForLoadState('networkidle');
 ok('本部：全店の終了報告（店舗名・件数）', (await hq.getByRole('group', { name: '件数' }).textContent()).includes('2 件') && (await hq.locator('table').textContent()).includes('サンプル本店'));
-await hq.getByRole('row', { name: /終了報告 見本終了/ }).getByRole('button', { name: '詳しく' }).click();
+await hq.getByRole('row', { name: /終了報告 (\d+ )?見本/ }).first().getByRole('button', { name: '詳しく' }).click();
 ok('詳しく：発生機序・各月の施術内容', (await hq.locator('table').textContent()).includes('むち打ち') && (await hq.locator('table').textContent()).includes('見本市の交差点'));
 await hq.getByRole('button', { name: '年ごと' }).click(); await hq.waitForTimeout(600);
 ok('年ごと：月ごとの件数も出る', (await hq.getByRole('group', { name: '件数' }).textContent()).includes(`${Number(ym.slice(5))}月 2`));

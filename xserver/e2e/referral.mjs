@@ -55,7 +55,7 @@ ok('予約に紹介元を付けて送る', sent?.ref === ref.code, JSON.stringif
 // 3) 来院チェック → 初回カルテのきっかけ「業者紹介」・内訳＝業者名
 const sp = await br.newPage();
 await sp.goto(B + '/admin/login/S001'); await sp.fill('input[type=password]', 'password'); await sp.click('button[type=submit]'); await sp.waitForURL(/admin\/day/);
-const res = (await api(sp, 'GET', '/api/admin/reservations?status=all'))[1].rows.find((r) => r.name.startsWith(`紹介 太郎${sfx}`));
+const res = (await api(sp, 'GET', `/api/admin/reservations?status=all&q=${encodeURIComponent(`紹介 太郎${sfx}`)}`))[1].rows[0];
 ok('予約が入る', !!res, '');
 await api(sp, 'PUT', '/api/admin/visit', { date: res.date, time: res.time, bed: res.bed, visited: true });
 const k = (await api(sp, 'GET', `/api/admin/karte?month=${res.date.slice(0, 7)}`))[1].rows.find((r) => r.name.startsWith(`紹介太郎${sfx}`));

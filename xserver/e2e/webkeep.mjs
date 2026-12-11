@@ -33,7 +33,7 @@ c = await book(660, '見本 二郎', '1601');
 await api('PUT', '/api/admin/cells', { date: D, cells: [{ time: 660, bed: c.bed, text: '試験 花子', prev: c.text }] });
 ok('別の人に書き換えたら取消', status('見本 二郎') === 'CANCELLED');
 ok('取消の日時・アカウント・操作が残る', sql(`SELECT CONCAT(cancelledBy, '|', cancelNote) FROM reservation WHERE name='見本 二郎'`) === 'S001|予約表でセルを消した・別の人の名前に書き換えた');
-const log = (await api('GET', `/api/admin/reservations?tab=web&from=${D}&to=${D}`))[1].rows.find((r) => r.name === '見本 二郎');
+const log = (await api('GET', `/api/admin/reservations?tab=web&from=${D}&to=${D}&q=${encodeURIComponent('見本 二郎')}`))[1].rows[0];
 ok('予約・来院ログに取消の記録', (log?.cancelText ?? '').includes('S001') && log.cancelText.includes('別の人の名前に書き換えた'), log?.cancelText);
 await p.goto(`${B}/admin/reservations?from=${D}&to=${D}`); await p.waitForLoadState('networkidle');
 ok('画面にも出る', (await p.locator('table').textContent()).includes('別の人の名前に書き換えた'));
@@ -53,7 +53,7 @@ const ym = mon.toISOString().slice(0, 7);
 const prev = new Date(`${ym}-01T00:00:00Z`); prev.setUTCMonth(prev.getUTCMonth() - 1);
 const pv = prev.toISOString().slice(0, 7);
 sql(`INSERT INTO cell (id, storeId, date, time, bed, text, visited) VALUES ('ck1', '${sid}', '${pv}-03', 540, 1, '見本 四郎様5', 1), ('ck2', '${sid}', '${pv}-20', 540, 1, '見本 四郎様6', 1), ('ck3', '${sid}', '${pv}-04', 540, 2, '見本 五郎', 1)`);
-const ch = (await api('GET', `/api/admin/churn?month=${ym}`))[1].rows.map((r) => r.name);
+const ch = (await api('GET', `/api/admin/churn?month=${ym}`))[1].rows.map((r) => sql(`SELECT name FROM churn WHERE id='${r.id}'`)); // 画面は「カルテNo 姓」なので DB のフルネームで
 ok('「様5」の来院は、そのあと「様6」で来ているので離反に出ない', !ch.some((n) => n.includes('四郎') && n.includes('5')) , JSON.stringify(ch));
 ok('来ていない方は離反に出る', ch.some((n) => n.includes('五郎')), JSON.stringify(ch));
 ok('画面のエラーなし', errs.length === 0, errs.join(' / '));

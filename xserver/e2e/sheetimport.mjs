@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
 import { skipWhatsNew } from './seen.mjs';
+import { hasName } from './realname.mjs';
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003';
 const ok = (l, c, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'} ${l} ${x}`); if (!c) process.exitCode = 1; };
 
@@ -120,7 +121,7 @@ await p.getByRole('button', { name: /スプレッドシートから貼り付け/
 const cd = p.getByRole('form', { name: '離反者リストの取り込み' });
 await cd.getByLabel('スプレッドシートのファイル').setInputFiles(XLSX); await p.waitForTimeout(2000);
 await cd.getByRole('button', { name: /件を取り込む/ }).click(); await p.waitForTimeout(1500);
-ok('離反者リストに入る', (await api('GET', `/api/admin/churn?month=${M}`))[1].rows.some((r) => r.name === '見本 三郎' && r.reason === '仕事が忙しい'));
+ok('離反者リストに入る', hasName((await api('GET', `/api/admin/churn?month=${M}`))[1].rows.filter((r) => r.reason === '仕事が忙しい'), 'churn', '見本 三郎'));
 
 // 4) 窓口集計：貼り付け（見出しなし。スプレッドシートと同じ並び）
 await p.goto(`${B}/admin/madoguchi?month=${M}`); await p.waitForSelector('table[aria-label="月間窓口表"]');

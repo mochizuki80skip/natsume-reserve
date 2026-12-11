@@ -218,7 +218,7 @@ function follow_get(): never
     $out = array_map(function ($r) use ($bookings) {
         $next = null;
         foreach ($bookings[$r['patientKey']] ?? [] as $b) if ($b['date'] > $r['lastVisit']) { $next = $b; break; }
-        return ['id' => $r['id'], 'listDate' => $r['listDate'], 'lastVisit' => $r['lastVisit'], 'cardNo' => $r['cardNo'], 'name' => $r['name'], 'staff' => $r['staff'],
+        return ['id' => $r['id'], 'listDate' => $r['listDate'], 'lastVisit' => $r['lastVisit'], 'cardNo' => $r['cardNo'], 'name' => Pii::label((string)$r['storeId'], (string)$r['name'], $r['cardNo']) /* 「カルテNo 姓」 */, 'staff' => $r['staff'],
             'contactedAt' => $r['contactedAt'], 'nextText' => $r['nextText'], 'noBooking' => (bool)$r['noBooking'], 'note' => $r['note'],
             'autoNext' => $next ? ['date' => $next['date'], 'time' => $next['time']] : null];
     }, $rows);

@@ -45,7 +45,7 @@ await cp.screenshot({ path: O + 'myres.png' });
 const ap = await br.newPage();
 await ap.goto(B + '/admin/login/S001'); await ap.fill('input[type=password]', 'password'); await ap.click('button[type=submit]'); await ap.waitForURL(/admin\/day/);
 const api = (pg, m, u, b) => pg.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
-const res = (await api(ap, 'GET', '/api/admin/reservations?status=all'))[1].rows.find((r) => r.name === `確認 花子${sfx}`);
+const res = (await api(ap, 'GET', `/api/admin/reservations?status=all&q=${encodeURIComponent(`確認 花子${sfx}`)}`))[1].rows[0]; // 画面のお名前は「カルテNo 姓」なので、氏名で絞り込んで探す
 const mv = await api(ap, 'POST', '/api/admin/move', { date: res.date, time: res.time, bed: res.bed, toDate: res.date, toTime: res.time + 30, allowOver: true });
 ok('店舗で時間を動かす', mv[0] === 200, JSON.stringify(mv[1]).slice(0, 80));
 await cp.reload(); await cp.waitForSelector('text=ご予約中');

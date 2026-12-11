@@ -114,7 +114,7 @@ await p.screenshot({ path: O + 'karte-fy.png', fullPage: true });
 const h = await br.newPage({ viewport: { width: 1366, height: 900 } });
 await h.goto(`${B}/admin/login`); await h.fill('input[autocomplete="username"]', 'HQ'); await h.fill('input[type=password]', process.env.HQ_PASSWORD ?? 'hqpass123'); await h.getByRole('button', { name: 'ログイン' }).click(); await h.waitForURL((u) => !u.pathname.includes('/login'));
 await h.goto(`${B}/admin/hq/karte`); await h.getByRole('button', { name: '年度（4月〜）' }).click();
-await h.waitForSelector('text=2026年度');
+await h.waitForSelector('text=2026年度'); await h.waitForFunction(() => /合計\s*[1-9]/.test(document.body.innerText.replace(/\s+/g, ' ')), null, { timeout: 8000 }).catch(() => {}); // 数字の読み込みを待つ
 const ht = await h.textContent('body');
 ok('本部：年度の合計（4月〜）', /合計\s*6\s*前年度 0/.test(ht.replace(/\s+/g, ' ')), ht.replace(/\s+/g, ' ').match(/合計.{0,20}/)?.[0]);
 const hh = (await h.textContent('body')).replace(/\s+/g, ' ');

@@ -39,8 +39,8 @@ await hq.goto(`${B}/admin/hq/accidents?month=${ym}`); await hq.waitForSelector('
 await hq.waitForTimeout(800);
 const t = hq.locator('table[aria-label="新自・新三（全店）"] tbody');
 const txt = await t.textContent();
-ok('全店の新自・新三が出る（氏名・事故日・事故内容）', txt.includes('見本太郎') && txt.includes('交差点で追突された（見本）') && txt.includes('新三') && txt.includes('サンプル駅前院'), txt.slice(0, 200));
-ok('前の月の未入力も出る', txt.includes('見本次郎') && txt.includes('前の月の未入力'));
+ok('全店の新自・新三が出る（カルテNo＋姓・事故日・事故内容。フルネームは出ない）', txt.includes('見本') && !txt.includes('見本太郎') && txt.includes('交差点で追突された（見本）') && txt.includes('新三') && txt.includes('サンプル駅前院'), txt.slice(0, 200));
+ok('前の月の未入力も出る', txt.includes('前の月の未入力') && !txt.includes('見本次郎'));
 ok('入力欄はない（見るだけ）', (await t.locator('input, textarea').count()) === 0);
 const miss = await hq.getByRole('group', { name: '店舗ごとの未入力' }).textContent();
 ok('店舗ごとの未入力の件数', miss.includes('サンプル駅前院 2 件') && !miss.includes('サンプル本店'), miss);

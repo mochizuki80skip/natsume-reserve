@@ -119,7 +119,7 @@ await api(hp, 'PUT', '/api/admin/hq/insurance', { rows: [{ label: '3割負担', 
 // 5) 店舗：予約表に 🎁特典、選ぶと内容と店舗向けメモ。WEB 予約一覧にも出る。店舗設定に URL・QR
 const sp = await (await br.newContext({ viewport: { width: 1366, height: 1000 } })).newPage(); sp.on('pageerror', (e) => errs.push(e.message));
 await sp.goto(`${B}/admin/login/S001`); await sp.fill('input[type=password]', 'password'); await sp.click('button[type=submit]'); await sp.waitForURL(/admin\/day/);
-const resv = (await api(sp, 'GET', '/api/admin/reservations?tab=web'))[1].rows.find((r) => r.name === '見本 特典');
+const resv = (await api(sp, 'GET', `/api/admin/reservations?tab=web&q=${encodeURIComponent('見本 特典')}`))[1].rows[0];
 await sp.goto(`${B}/admin/day/${resv.date}`); await sp.waitForTimeout(1500);
 const badge = sp.getByLabel(/^キャンペーンの予約：/);
 ok('予約表のセルに 🎁特典（予約したときの名前）', (await badge.count()) === 1 && (await badge.getAttribute('aria-label')).includes('1,000円 → 無料'));
