@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS `global_setting` (
   `backupLastAt` DATETIME NULL,                       -- 最後にバックアップを作った日時
   `backupLastOk` TINYINT(1) NOT NULL DEFAULT 0,       -- 最後のバックアップが送れたか
   `backupLastInfo` VARCHAR(300) NOT NULL DEFAULT '',  -- 最後の結果（大きさ・送れなかった理由）
-  `notifyName` VARCHAR(10) NOT NULL DEFAULT 'full', -- 新自・新三の通知に出す患者様：none／karte（カルテNo）／surname（名字＋カルテNo）／full（予約表のとおりの氏名＋カルテNo）
+  `notifyName` VARCHAR(10) NOT NULL DEFAULT 'karte', -- 新自・新三の通知に出す患者様：none／karte（カルテNo）／surname（名字＋カルテNo）／full（予約表のとおりの氏名＋カルテNo）
   `updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

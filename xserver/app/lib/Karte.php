@@ -319,7 +319,7 @@ final class Karte
     /** $surnameLen：名字の文字数（氏名は空白なしで持つので、ここで名字を切り出す。分からなければ null） */
     public static function notifyWho(string $name, string $karteNo, ?int $surnameLen = null, ?string $cellName = null): string
     {
-        $mode = (string)(Settings::global()['notifyName'] ?? 'full');
+        $mode = (string)(Settings::global()['notifyName'] ?? 'karte');
         if ($mode === 'none') return '';
         $no = trim($karteNo) !== '' ? 'カルテNo ' . trim($karteNo) : '';
         $name = trim($name);

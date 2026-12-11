@@ -35,7 +35,7 @@ final class Migrate
   KEY `idx_ticket_created` (`createdAt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
 
-    private const VERSION = 80;
+    private const VERSION = 81;
     /** バックアップの設定と、最後の結果（global_setting） */
     public const BACKUP_COLS = [
         'backupEmail' => "VARCHAR(200) NOT NULL DEFAULT ''",
@@ -610,6 +610,10 @@ SQL);
                 foreach (self::BACKUP_COLS as $col => $def) {
                     if (!self::hasColumn($pdo, 'global_setting', $col)) $pdo->exec("ALTER TABLE `global_setting` ADD COLUMN `$col` $def");
                 }
+            if ($ver < 81) {
+                // 新自・新三の通知（LINE・メール）に出す患者様は「カルテNo だけ」（依頼者の決定 2026-12-11。フルネームは出さない）
+                if (self::hasColumn($pdo, 'global_setting', 'notifyName')) $pdo->exec("UPDATE `global_setting` SET `notifyName` = 'karte'");
+            }
             }
             $st = $pdo->prepare("REPLACE INTO app_meta (k, v) VALUES ('schema', ?)");
             $st->execute([self::VERSION]);

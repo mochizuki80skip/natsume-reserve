@@ -5,6 +5,10 @@ export interface ChangeEntry { id: number; date: string; title: string; audience
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    id: 173, date: '2026-12-11', title: '新自・新三の通知はカルテNo だけ', audience: ['本部'],
+    items: ['新自・新三が来院したときの LINE・メールの通知に出す患者様を「カルテNo だけ」にしました（お名前は出しません）。本部の設定の「通知に出す患者様」で変えられます。'],
+  },
+  {
     id: 172, date: '2026-12-11', title: '毎日のバックアップ（鍵付きでメールへ）', audience: ['本部'],
     items: [
       '本部の設定に「バックアップ」を足しました。毎日、データベース全体に鍵をかけて、本部専用のメールへ送ります。送ったメールはサーバー側からは消せないため、データを消された・壊されたときも、その日の状態に戻せます。',
