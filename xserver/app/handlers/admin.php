@@ -1448,7 +1448,7 @@ function adm_store_patch(): never
 /** 診察券番号をそろえる（数字だけ・頭の 0 を取る。末尾の x（自費）・a（自賠）・r（労災）などの印は無視） */
 function patient_no(string $v): string
 {
-    $d = preg_replace('/\D/', '', $v) ?? '';
+    $d = preg_replace('/\D/', '', Text::halfNo($v)) ?? ''; // 全角の数字も半角にしてから
     if ($d === '') return '';
     $d = ltrim($d, '0');
     return $d === '' ? '0' : substr($d, 0, 12);

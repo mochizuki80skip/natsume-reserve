@@ -74,7 +74,7 @@ function pub_reserve(array $p): never
     if (Availability::isBlockMark($name) || !Availability::isPatientText($name)) Http::error('お名前を入力してください', 400);
     $phoneRaw = is_string($b['phone'] ?? null) ? trim($b['phone']) : '';
     if (strlen($phoneRaw) < 10) Http::error('電話番号を入力してください', 400);
-    $cardNo = is_string($b['cardNo'] ?? null) ? mb_substr(trim($b['cardNo']), 0, 20) : '';
+    $cardNo = is_string($b['cardNo'] ?? null) ? mb_substr(Text::halfNo($b['cardNo']), 0, 20) : ''; // 全角も半角に
     $viaCard = ($b['via'] ?? '') === 'card'; // 紹介カード（店舗えらびページ）から来た予約
     // 紹介元（業者）の専用 QR から来た予約（登録済みで止めていない紹介元だけ）
     $refCode = is_string($b['ref'] ?? null) && preg_match('/^[a-z0-9]{4,16}$/', $b['ref']) && Db::one('SELECT id FROM referral WHERE code = ? AND active = 1', [$b['ref']]) ? $b['ref'] : null;
@@ -201,7 +201,7 @@ function pub_reserve_group(array $p): never
         if (!$dry && $name === '') Http::error($who($i) . 'のお名前を入力してください', 400);
         if (mb_strlen($name) > 40) Http::error($who($i) . 'のお名前が長すぎます', 400);
         if ($name !== '' && (Availability::isBlockMark($name) || !Availability::isPatientText($name))) Http::error($who($i) . 'のお名前を入力してください', 400);
-        $cardNo = is_string($x['cardNo'] ?? null) ? mb_substr(trim($x['cardNo']), 0, 20) : '';
+        $cardNo = is_string($x['cardNo'] ?? null) ? mb_substr(Text::halfNo($x['cardNo']), 0, 20) : '';
         if (!$dry && $kind === 'RETURN' && $cardNo === '') Http::error($who($i, $name) . 'の診察券番号を入力してください', 400);
         foreach ($people as $q) if ($name !== '' && Text::isSameName($q['name'], $name)) Http::error('同じお名前の方が 2 人入っています。お名前をご確認ください', 400);
         $day = Settings::dayRow(Db::one('SELECT * FROM day_status WHERE storeId = ? AND date = ?', [$store['id'], $date]));

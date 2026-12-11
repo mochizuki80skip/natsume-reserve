@@ -520,7 +520,7 @@ final class Karte
                     $set[$k] = json_encode($out, JSON_UNESCAPED_UNICODE); break;
                 default:
                     $max = ['accidentNote' => 200, 'karteNo' => 20, 'trig' => 30, 'trigDetail' => 60, 'name' => 40, 'symptomCat' => 20, 'symptom' => 100, 'staff' => 30][$k];
-                    $set[$k] = mb_substr($k === 'name' ? self::karteName((string)$v) : trim((string)$v), 0, $max);
+                    $set[$k] = mb_substr($k === 'name' ? self::karteName((string)$v) : ($k === 'karteNo' ? Text::halfNo((string)$v) : trim((string)$v)), 0, $max); // カルテNo は全角も半角に
                     if ($k === 'name') $set['surnameLen'] = self::surnameLenOf((string)$v);
             }
         }

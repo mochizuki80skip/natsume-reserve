@@ -58,7 +58,7 @@ function jibai_claims_put(): never
         $seq = (int)Db::one('SELECT COALESCE(MAX(seq), 0) AS m FROM jibai_claim WHERE storeId = ? AND ym = ? FOR UPDATE', [$sid, $ym])['m'];
         foreach ($rows as $r) {
             if (!is_array($r)) throw new HttpError(400, 'bad request');
-            $patientNo = mb_substr(trim((string)($r['patientNo'] ?? '')), 0, 20);
+            $patientNo = mb_substr(Text::halfNo((string)($r['patientNo'] ?? '')), 0, 20); // 全角も半角に
             $invoiceYm = isset($r['invoiceYm']) && is_string($r['invoiceYm']) && Jibai::isValidYm($r['invoiceYm']) ? $r['invoiceYm'] : null; // 請求書に印字された「令和 年 月」
             $patientName = isset($r['patientName']) && is_string($r['patientName']) ? mb_substr(trim($r['patientName']), 0, 40) : '';
             $days = ($r['days'] ?? null) === null || $r['days'] === '' ? null : Http::int($r, 'days', 0, 31);

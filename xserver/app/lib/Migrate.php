@@ -35,7 +35,7 @@ final class Migrate
   KEY `idx_ticket_created` (`createdAt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
 
-    private const VERSION = 81;
+    private const VERSION = 82;
     /** バックアップの設定と、最後の結果（global_setting） */
     public const BACKUP_COLS = [
         'backupEmail' => "VARCHAR(200) NOT NULL DEFAULT ''",
@@ -613,6 +613,15 @@ SQL);
             if ($ver < 81) {
                 // 新自・新三の通知（LINE・メール）に出す患者様は「カルテNo だけ」（依頼者の決定 2026-12-11。フルネームは出さない）
                 if (self::hasColumn($pdo, 'global_setting', 'notifyName')) $pdo->exec("UPDATE `global_setting` SET `notifyName` = 'karte'");
+            }
+            if ($ver < 82) {
+                // 今までに全角で入れたカルテNo・診察券番号を半角に（「１２３４」→「1234」）
+                foreach ([['karte', 'karteNo'], ['churn', 'cardNo'], ['reservation', 'cardNo'], ['jibai_claim', 'patientNo'], ['cell', 'cardNo'], ['follow', 'cardNo'], ['visit_archive', 'cardNo']] as [$t, $c]) {
+                    if (!self::hasTable($pdo, $t) || !self::hasColumn($pdo, $t, $c)) continue;
+                    $rows = $pdo->query("SELECT DISTINCT `$c` AS v FROM `$t` WHERE `$c` IS NOT NULL AND `$c` <> '' AND `$c` REGEXP '[^ -~]'")->fetchAll(PDO::FETCH_COLUMN);
+                    $up = $pdo->prepare("UPDATE `$t` SET `$c` = ? WHERE `$c` = ?");
+                    foreach ($rows as $v) { $h = Text::halfNo((string)$v); if ($h !== $v) $up->execute([$h, $v]); }
+                }
             }
             }
             $st = $pdo->prepare("REPLACE INTO app_meta (k, v) VALUES ('schema', ?)");

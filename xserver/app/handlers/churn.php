@@ -24,7 +24,7 @@ function churn_clean(array $patch, bool &$auto): array
             $set[$k] = (int)$v; $auto = true; continue;
         }
         if (!isset(CHURN_TEXT[$k])) throw new HttpError(400, 'bad request');
-        $set[$k] = mb_substr(trim((string)$v), 0, CHURN_TEXT[$k]);
+        $set[$k] = mb_substr($k === 'cardNo' ? Text::halfNo((string)$v) : trim((string)$v), 0, CHURN_TEXT[$k]); // カルテNo は全角も半角に
         if ($k !== 'manage' && $k !== 'reason') $auto = true;
     }
     return $set;

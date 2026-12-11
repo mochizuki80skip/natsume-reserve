@@ -57,6 +57,13 @@ final class Text
         return mb_substr($n, 0, 1) . str_repeat('●', max(0, mb_strlen($n) - 1));
     }
 
+    /** カルテNo・診察券番号：全角の数字・英字・空白を半角にして、前後と間の空白を取る（「１２３４」→「1234」） */
+    public static function halfNo(?string $v): string
+    {
+        $s = mb_convert_kana(trim((string)$v), 'as', 'UTF-8');
+        return preg_replace('/\s+/u', '', $s) ?? $s;
+    }
+
     /** 電話番号の下 4 桁だけ（例：…5678）。番号がなければ空 */
     public static function maskPhone(?string $p): string
     {
