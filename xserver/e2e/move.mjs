@@ -38,7 +38,7 @@ await p.click('button:has-text("この日時に変更する")'); await p.waitFor
 ok('移動元が空く', (await cell(660, 1).inputValue()) === '' && (await cell(675 === 675 ? 660 : 0, 1).inputValue()) === '');
 const d2 = (await api('GET', `/api/admin/day?date=${D2}`))[1].data;
 const c = d2.cells.filter((x) => x.time === 600 || x.time === 615);
-ok('移動先に氏名と2枠目・WEB情報', c.length === 2 && c.some((x) => x.text.includes('ウェブ 花子') && x.web?.phone) && c.some((x) => x.text === '上記初診対応'), JSON.stringify(c.map((x) => x.text)));
+ok('移動先に氏名と2枠目・WEB情報', c.length === 2 && c.some((x) => x.text.includes('ウェブ 花子') && x.web?.id) && c.some((x) => x.text === '上記初診対応'), JSON.stringify(c.map((x) => x.text)));
 const log = (await api('GET', `/api/admin/reservations?from=${D}&to=${D2}&status=all`))[1];
 ok('予約ログの日時も移る', JSON.stringify(log).includes(D2), '');
 const dd = (await api('GET', `/api/admin/day?date=${D}`))[1].data;

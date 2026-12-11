@@ -42,6 +42,15 @@ final class Text
     }
 
     /** +819012345678 / 09012345678 → 090-1234-5678 */
+    /** 姓だけ（「見本 太郎」→「見本」）。区切りがなければ 1 文字目のあとを伏せる（「見本太郎」→「見●●●」） */
+    public static function surname(?string $name): string
+    {
+        $n = trim(preg_replace('/[\s\x{3000}]+/u', ' ', (string)$name) ?? '');
+        if ($n === '') return '';
+        if (str_contains($n, ' ')) return explode(' ', $n)[0];
+        return mb_substr($n, 0, 1) . str_repeat('●', max(0, mb_strlen($n) - 1));
+    }
+
     /** 電話番号の下 4 桁だけ（例：…5678）。番号がなければ空 */
     public static function maskPhone(?string $p): string
     {

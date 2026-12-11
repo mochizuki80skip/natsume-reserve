@@ -67,7 +67,7 @@ const webBed = d.cells.find((x) => x.text.includes('ウェブ 三子')).bed;
 await dragCell(`660:${webBed}`, '570:3');
 d = await day();
 const w = d.cells.find((x) => x.time === 570 && x.bed === 3);
-ok('WEB予約も動かせる（2 枠目・WEBの情報ごと）', w?.text.includes('ウェブ 三子') && w?.web?.phone && textAt(d, 585, 3) === '上記初診対応' && textAt(d, 660, webBed) === '' && textAt(d, 675, webBed) === '', JSON.stringify(w));
+ok('WEB予約も動かせる（2 枠目・WEBの情報ごと）', w?.text.includes('ウェブ 三子') && w?.web?.id && textAt(d, 585, 3) === '上記初診対応' && textAt(d, 660, webBed) === '' && textAt(d, 675, webBed) === '', JSON.stringify(w));
 const log = (await api('GET', `/api/admin/reservations?from=${D}&to=${D}&status=all`))[1];
 ok('予約ログの時間も変わる', JSON.stringify(log).includes('"time":570') || JSON.stringify(log).includes('9:30'), JSON.stringify(log).slice(0, 200));
 

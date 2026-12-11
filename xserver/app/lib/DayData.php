@@ -24,10 +24,10 @@ final class DayData
             if (!$gid) return null;
             $all = $groupMembers[$gid] ?? [];
             $leader = null;
-            foreach ($all as $m) if ($m['id'] === $gid) $leader = $m['name'];
+            foreach ($all as $m) if ($m['id'] === $gid) $leader = Text::surname($m['name']); // 予約表では姓だけ
             return [
                 'leader' => $rid !== $gid ? ($leader ?? '') : null, // お連れ様のときは 1人目の氏名（「お連れ様：氏名」に出す）
-                'others' => array_values(array_map(fn($m) => ['id' => $m['id'], 'name' => $m['name'], 'date' => $m['date'], 'time' => (int)$m['time'], 'leader' => $m['id'] === $gid], array_filter($all, fn($m) => $m['id'] !== $rid && $m['status'] === 'BOOKED'))), // キャンセルした方は出さない
+                'others' => array_values(array_map(fn($m) => ['id' => $m['id'], 'name' => Text::surname($m['name']), 'date' => $m['date'], 'time' => (int)$m['time'], 'leader' => $m['id'] === $gid], array_filter($all, fn($m) => $m['id'] !== $rid && $m['status'] === 'BOOKED'))), // キャンセルした方は出さない
             ];
         };
         $blocks = Db::all('SELECT id, startTime, endTime, beds, label FROM slot_block WHERE storeId = ? AND date = ? ORDER BY startTime ASC', [$sid, $date]);
@@ -76,7 +76,8 @@ final class DayData
                 'time' => (int)$c['time'], 'bed' => (int)$c['bed'], 'text' => $c['text'], 'visited' => (bool)$c['visited'], 'menus' => self::menusOf((string)($c['menus'] ?? '')),
                 'staff' => (string)($c['staff'] ?? ''), 'staffCheck' => isset($staffCheck[(int)$c['time'] . ':' . (int)$c['bed']]),
                 'phone' => ($c['phone'] ?? null) !== null ? Text::maskPhone($c['phone']) : null, // 電話で取った予約の電話番号（下 4 桁だけ。全部は「表示」で）
-                'web' => $c['rId'] ? ['id' => $c['rId'], 'kind' => $c['rKind'], 'phone' => Text::maskPhone($c['rPhone']), 'cardNo' => $c['rCardNo'], 'campaign' => Campaign::forStore($c['rCampaign'] ?? null), 'group' => $groupOf($c['rGroup'] ?? null, (string)$c['rId'])] : null,
+                'web' => $c['rId'] ? ['id' => $c['rId'], 'kind' => $c['rKind'], // 電話番号は予約表に出さない（全部は「予約・来院ログ」の「表示」で）
+                    'cardNo' => $c['rCardNo'], 'campaign' => Campaign::forStore($c['rCampaign'] ?? null), 'group' => $groupOf($c['rGroup'] ?? null, (string)$c['rId'])] : null,
             ], $cells),
             // メニューと物販はセルには同じように付く（色・印・人数はまとめて扱う）。予約表の帯では物販を別の段に出す
             'menuOptions' => array_values(array_unique(array_merge(Karte::options()['menu'] ?? [], Karte::options()['goods'] ?? []))),

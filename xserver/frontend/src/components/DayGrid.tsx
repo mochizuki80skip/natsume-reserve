@@ -1129,7 +1129,7 @@ export default function DayGrid({ data, published, today, onRefresh, onEdited }:
                       return (
                         <td key={b} data-cell={k} className={`grid-cell border p-0 ${dragFrom === k ? 'opacity-40' : ''} ${dragOver === k && dragFrom && dragOver !== dragFrom ? (text.trim() && !(dragFrom && isOwnTwo(dragFrom, k)) ? 'outline-dashed outline-2 -outline-offset-2 outline-red-500' : 'outline-dashed outline-2 -outline-offset-2 outline-sky-600 !bg-sky-100') : ''} ${ranged ? 'bg-indigo-100' : bg} ${color?.dark && !ranged ? 'dark-cell' : ''} ${isSel || ranged ? 'outline outline-2 -outline-offset-2 outline-brand' : ''} ${st === 'visited' ? 'shadow-[inset_4px_0_0_#15803d]' : ''}`}
                           style={color && !ranged ? { background: color.bg } : undefined}
-                          title={web ? `WEB予約（${KIND_JA[web.kind] ?? web.kind}）${web.cardNo ? ` 診察券:${web.cardNo}` : ''} TEL:${web.phone}（下4桁）${web.group?.leader ? `　お連れ様：${web.group.leader}` : web.group?.others.length ? `　お連れ様あり（${web.group.others.map((o) => o.name).join('・')}）` : ''}` : undefined}>
+                          title={web ? `WEB予約（${KIND_JA[web.kind] ?? web.kind}）${web.cardNo ? ` 診察券:${web.cardNo}` : ''}${web.group?.leader ? `　お連れ様：${web.group.leader}` : web.group?.others.length ? `　お連れ様あり（${web.group.others.map((o) => o.name).join('・')}）` : ''}` : undefined}>
                           <div className={`relative flex items-center ${hasName ? 'has-check pr-4 max-sm:pr-2' : ''}`}>
                             {hasName && (
                               <button type="button" tabIndex={-1} onClick={() => toggleVisit(t, b)} aria-label={visited.has(k) ? '来院チェックを外す' : '来院チェック'}
@@ -1235,8 +1235,8 @@ export default function DayGrid({ data, published, today, onRefresh, onEdited }:
                               </div>
                             )}
                           </div>
-                          {web && hasName && (
-                            <div className="no-print px-1 pb-0.5 text-[7px] leading-none tabular-nums text-slate-500" title="WEB予約の電話番号の下 4 桁（全部は「予約・来院ログ」の「表示」で。印刷には出ません）">{web.phone}{web.group?.leader && <span className="ml-1 font-bold text-sky-700" aria-label={`お連れ様：${web.group.leader}`}>お連れ様：{web.group.leader}</span>}</div>
+                          {web?.group?.leader && hasName && (
+                            <div className="no-print px-1 pb-0.5 text-[7px] leading-none text-slate-500"><span className="font-bold text-sky-700" aria-label={`お連れ様：${web.group.leader}`}>お連れ様：{web.group.leader}</span></div>
                           )}
                           {!web && hasName && phoneInfo.get(k) && (
                             <div className="no-print px-1 pb-0.5 text-[7px] leading-none tabular-nums text-slate-500" title="電話予約の電話番号の下 4 桁（全部は右クリックの「電話番号を入れる・直す」で。印刷には出ません）">📞{phoneInfo.get(k)}</div>

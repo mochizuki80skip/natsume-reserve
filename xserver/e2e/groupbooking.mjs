@@ -114,7 +114,7 @@ await st.goto(`${B}/admin/login/S001`); await st.fill('input[type=password]', 'p
 await st.goto(`${B}/admin/day/${D}`); await st.waitForSelector('#grid'); await st.waitForTimeout(600);
 const compBed = rows[1][3], leadBed = rows[0][3];
 const compCell = st.locator(`td[data-cell="${T}:${compBed}"]`);
-ok('お連れ様のセルに「お連れ様：（1人目の氏名）」', (await compCell.getByLabel(`お連れ様：${lead}`).count()) === 1);
+ok('お連れ様のセルに「お連れ様：（1人目の姓だけ）」', (await compCell.getByLabel('お連れ様：見本', { exact: true }).count()) === 1);
 ok('1人目のセルには 👥', (await st.locator(`td[data-cell="${T}:${leadBed}"]`).getByLabel('お連れ様あり').count()) === 1);
 await st.screenshot({ path: O + 'group-grid.png', clip: { x: 0, y: 0, width: 1366, height: 900 } });
 const leadCell = st.locator(`td[data-cell="${T}:${leadBed}"]`);
@@ -122,7 +122,7 @@ await leadCell.hover(); await leadCell.getByLabel('メニュー', { exact: true 
 await st.getByText('キャンセル・予約変更…').click(); await st.waitForTimeout(500);
 const dlg = st.getByRole('form', { name: 'キャンセル・予約変更' });
 await dlg.getByRole('radio', { name: /キャンセル（連絡あり）/ }).click();
-ok('キャンセルのときに「お連れ様もまとめてキャンセル」（お連れ様の名前）', (await dlg.textContent()).includes(comp));
+ok('キャンセルのときに「お連れ様もまとめてキャンセル」（お連れ様の姓）', (await dlg.textContent()).includes('見本'));
 await dlg.getByLabel('お連れ様もまとめてキャンセル').check();
 await dlg.getByRole('button', { name: '名簿へ移す' }).click(); await st.waitForTimeout(1200);
 const after = sql(`SELECT status FROM reservation WHERE phone = '+819055556666' AND groupId IS NOT NULL`).split('\n');

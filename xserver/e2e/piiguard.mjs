@@ -39,7 +39,7 @@ INSERT INTO cell (id, storeId, date, time, bed, text, phone) VALUES ('pvc2', '${
 
 // ---------- 画面の電話番号は下 4 桁・「表示」で全部（記録） ----------
 const day = (await api(st, 'GET', `/api/admin/day?date=${today}`))[1].data.cells;
-ok('予約表のデータ：電話番号は下 4 桁だけ', day.find((c) => c.time === 600)?.web?.phone === '…5678' && day.find((c) => c.time === 660)?.phone === '…4321', JSON.stringify(day.filter((c) => c.time >= 600).map((c) => [c.web?.phone, c.phone])));
+ok('予約表のデータ：WEB予約の電話番号は出さない・電話予約は下 4 桁だけ', day.find((c) => c.time === 600)?.web && !('phone' in day.find((c) => c.time === 600).web) && day.find((c) => c.time === 660)?.phone === '…4321', JSON.stringify(day.filter((c) => c.time >= 600).map((c) => [c.web?.phone, c.phone])));
 const list = (await api(st, 'GET', `/api/admin/reservations?tab=web&from=${today}&to=${today}`))[1].rows;
 ok('WEB予約一覧：下 4 桁だけで、全部の番号は送らない', list[0]?.phoneText === '…5678' && !('phone' in list[0]), JSON.stringify(list[0]));
 ok('「表示」で全部（WEB予約）', (await api(st, 'GET', '/api/admin/phone-reveal?res=pvr1'))[1]?.phone === '090-1234-5678');
