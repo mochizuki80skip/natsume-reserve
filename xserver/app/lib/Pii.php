@@ -42,7 +42,8 @@ final class Pii
         $n = trim((string)$name);
         $card = self::cardText($cardNo);
         if ($card === '' && $n !== '') $card = self::cardText(self::cardOf($storeId, $n));
-        $sur = $n === '' ? '' : Text::surname(Karte::nameOfText($n));
+        // お名前の中の文字（「再来」など）は印として外さない（印は splitCell で分けてある）。様だけ外す
+        $sur = $n === '' ? '' : Text::surname(trim(Text::dropHonorific($n)));
         if ($card !== '') return trim($card . ' ' . $sur);
         $no = PublicApi::resNoText($resNo);
         return trim($sur . ($no !== '' ? ' ' . $no : ''));

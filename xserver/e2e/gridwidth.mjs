@@ -47,11 +47,11 @@ if (!k) { // 新患継続率の行は予約表から作る（来院チェック�
   await api('PATCH', '/api/admin/karte', { id: k.id, patch: { karteNo: '04567' } });
 }
 const lk = (await api('GET', '/api/admin/patients/lookup?no=4567'))[1];
-ok('新患継続率のカルテNo から氏名（名字と名前の間にスペース）', lk.name === '見本 花子' && lk.from === 'karte', JSON.stringify(lk));
+ok('新患継続率のカルテNo から「カルテNo 姓」', lk.name === '4567 見本', JSON.stringify(lk));
 await p.reload(); await p.waitForSelector('td[data-cell="540:1"] input'); await p.waitForTimeout(800);
 await p.locator('td[data-cell="705:3"] input').fill('4567'); await p.waitForTimeout(600);
 await p.keyboard.press('Enter'); await p.waitForTimeout(800);
-ok('予約表でカルテNo を入れると氏名になる', (await p.locator('td[data-cell="705:3"] input').inputValue()) === '見本 花子');
+ok('予約表でカルテNo を入れると「カルテNo 姓」になる', (await p.locator('td[data-cell="705:3"] input').inputValue()) === '4567 見本');
 ok('どこにもない番号は番号のまま', (await api('GET', '/api/admin/patients/lookup?no=99999'))[1].name === null);
 ok('画面のエラーなし', errs.length === 0, errs.join(' / '));
 await br.close();

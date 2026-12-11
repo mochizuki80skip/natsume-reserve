@@ -11,7 +11,7 @@ const p = await (await br.newContext({ viewport: { width: 390, height: 844 }, is
 const errs = []; p.on('pageerror', (e) => errs.push(e.message));
 await p.goto(`${B}/admin/login/S001`); await p.fill('input[type=password]', 'password'); await p.click('button[type=submit]'); await p.waitForURL((u) => !u.pathname.includes('/login')); await p.waitForLoadState('networkidle');
 const D = '2026-11-02';
-await p.evaluate(async (d) => fetch('/api/admin/cells', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date: d, cells: [{ time: 540, bed: 1, text: '見本 太郎（再）' }, { time: 540, bed: 8, text: '試験 花子' }] }) }), D);
+await p.evaluate(async (d) => fetch('/api/admin/cells', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date: d, cells: [{ time: 540, bed: 1, text: '勅使河原見本 太郎（再）' }, { time: 540, bed: 8, text: '試験 花子' }] }) }), D);
 await p.goto(`${B}/admin/day/${D}`); await p.waitForSelector('#grid'); await p.waitForTimeout(500);
 const m = await p.evaluate(() => {
   const ths = [...document.querySelectorAll('#grid thead tr:last-child th')];
@@ -20,12 +20,12 @@ const m = await p.evaluate(() => {
 ok('8 ベッドが画面の幅に収まる（横にずらさない）', m.cols === 8 && m.last <= m.vw && m.page <= m.vw, JSON.stringify(m));
 const row = p.locator('#grid tbody tr').filter({ has: p.locator('td', { hasText: /^9:00$/ }) });
 const lab = row.locator('td').nth(1).locator('.cell-label');
-ok('氏名が見える（印の（再）は外す）', (await lab.isVisible()) && (await lab.textContent()) === '見本 太郎', await lab.textContent());
+ok('氏名が見える（印の（再）は外す）', (await lab.isVisible()) && (await lab.textContent()) === '勅使河原見本', await lab.textContent()); // 予約表のお名前は「カルテNo 姓」
 const box = await lab.boundingBox();
 ok('氏名は 2 行まで折り返す', box.height > 15 && box.height <= 24, String(box.height));
 ok('セルの高さは保つ', (await row.boundingBox()).height >= 26, String((await row.boundingBox()).height));
 await row.locator('td').nth(1).locator('input').focus();
-ok('入力中は入力欄の文字（印もそのまま）', !(await lab.isVisible()) && (await row.locator('td').nth(1).locator('input').inputValue()) === '見本 太郎（再）');
+ok('入力中は入力欄の文字（印もそのまま）', !(await lab.isVisible()) && (await row.locator('td').nth(1).locator('input').inputValue()) === '勅使河原見本（再）');
 // 開いたらすぐ予約表：上はメニュー（☰）と日付の 1 行・人数の 1 行・「その日の設定」だけ
 const gridTop = (await p.locator('#grid').boundingBox()).y;
 ok('予約表が最初の画面の上の方に出る', gridTop < 260, String(gridTop));

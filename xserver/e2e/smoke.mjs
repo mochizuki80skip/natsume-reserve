@@ -251,10 +251,10 @@ ok('複数セル貼り付け', r4 === '高橋' && r5 === '田中', `${r4}/${r5}`
   await ap.reload(); await ap.waitForSelector('table');
   const rowOf = (t) => ap.locator('#grid tbody tr').filter({ has: ap.locator('td', { hasText: new RegExp(`^${hm(t)}$`) }) });
   const v = async (t, bed) => rowOf(t).locator('input').nth(bed - 1).inputValue();
-  ok('Excel貼付: 9:00 ベッド1', (await v(540, 1)) === 'エクセル太郎', await v(540, 1));
-  ok('Excel貼付: 結合セル→ベッド2に入る', (await v(705, 2)) === '十一時四十五分', await v(705, 2));
-  ok('Excel貼付: 12:00行を飛ばして15:00に入る（12:00は変わらない）', (await v(900, 3)) === '十五時ちょうど' && (await v(720, 3)) === noonBefore, `${await v(900, 3)} / 12:00='${await v(720, 3)}'`);
-  ok('Excel貼付: 18:15 ベッド1（午後の後半）', (await v(1095, 1)) === '十八時十五分', await v(1095, 1));
+  ok('Excel貼付: 9:00 ベッド1', (await v(540, 1)) === 'エ●●●●●', await v(540, 1)); // 予約表のお名前は「カルテNo 姓」（名字が分からない形は 1 文字目のあとを伏せる）
+  ok('Excel貼付: 結合セル→ベッド2に入る', (await v(705, 2)) === '十一', await v(705, 2));
+  ok('Excel貼付: 12:00行を飛ばして15:00に入る（12:00は変わらない）', (await v(900, 3)) === '十五時' && (await v(720, 3)) === noonBefore, `${await v(900, 3)} / 12:00='${await v(720, 3)}'`);
+  ok('Excel貼付: 18:15 ベッド1（午後の後半）', (await v(1095, 1)) === '十八', await v(1095, 1));
   ok('Excel貼付: ✖ はベッド4に入る', (await v(555, 4)) === '✖' && (await v(555, 6)) === '', `${await v(555, 4)} / bed6='${await v(555, 6)}'`);
 }
 await ap.screenshot({ path: 'e2e/out-admin-grid.png', fullPage: true });
@@ -304,7 +304,7 @@ await ap.screenshot({ path: 'e2e/out-admin-grid.png', fullPage: true });
   ok('通院中は診察券番号が必須', r2.ok !== true && /診察券/.test(r2.error ?? ''), JSON.stringify(r2));
   await ap.goto(`${BASE}/admin/day/${d3}`); await ap.waitForSelector('table');
   const vals = await ap.locator('#grid tbody input').evaluateAll((els) => els.map((e) => e.value));
-  ok('予約表に「再来（再）」と「上記再来対応」', vals.includes('再来（再）') && vals.includes('上記再来対応'));
+  ok('予約表に「再来（再）」と「上記再来対応」', vals.some((x) => /^1234 再来（再）$/.test(x)) && vals.includes('上記再来対応'), JSON.stringify(vals.filter((x) => x)));
   const ra = await ap.evaluate(async (d) => (await fetch(`/api/public/S001/reserve`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'ACCIDENT', date: d, time: 960, name: '事故次郎', phone: '09077776666' }) })).json(), d3);
   ok('交通事故（初自）の予約作成', ra.ok === true, JSON.stringify(ra));
   await ap.reload(); await ap.waitForSelector('table');

@@ -53,7 +53,7 @@ await cell('10:00', 2).click(); await p.keyboard.type('電話 花子'); await p.
 await p.waitForSelector('text=保存しました');
 await p.waitForTimeout(500);
 const day3 = await p.evaluate(async (d) => (await (await fetch(`/api/admin/day?date=${d}`)).json()).data.cells, D);
-ok('空いているセルに入力できる', day3.some((c) => c.time === 600 && c.bed === 2 && c.text === '電話 花子'));
+ok('空いているセルに入力できる', day3.some((c) => c.time === 600 && c.bed === 2 && c.text === '電話')); // 予約表のお名前は「カルテNo 姓」
 // 「予約表を開く」
 await p.locator('[role=status]').first().getByText('予約表を開く').click();
 ok('お知らせから予約表へ', p.url().endsWith(`/admin/day/${D}`) && (await p.locator('[role=status]').count()) === 1);

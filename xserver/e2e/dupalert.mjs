@@ -23,7 +23,7 @@ await p.waitForTimeout(500);
 ok('入力中は知らせない', dialogs.length === 0);
 await p.keyboard.press('Enter'); await p.waitForTimeout(800);
 ok('名前を入れ終わると知らせる（音なし・お知らせの窓）', dialogs.length === 1 && dialogs[0].includes('同じお名前の予約が 2 か所以上') && dialogs[0].includes('9:00 ベッド1') && dialogs[0].includes('11:00 ベッド2') && dialogs[0].includes('対処してください'), JSON.stringify(dialogs));
-ok('予約表の上に注意の帯', (await p.getByRole('alert', { name: '予約の重複' }).textContent()).includes('見本 重子'));
+ok('予約表の上に注意の帯', (await p.getByRole('alert', { name: '予約の重複' }).textContent()).includes('見本') && !(await p.getByRole('alert', { name: '予約の重複' }).textContent()).includes('見本 重子')); // お名前は「カルテNo 姓」
 await p.waitForTimeout(2500);
 await p.reload(); await p.waitForSelector('td[data-cell="540:1"] input'); await p.waitForTimeout(800);
 ok('開き直したときは窓は出さず、帯で知らせる', dialogs.length === 1 && (await p.getByRole('alert', { name: '予約の重複' }).isVisible()));
