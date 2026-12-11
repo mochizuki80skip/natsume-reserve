@@ -169,6 +169,8 @@ function adm_cells_put(): never
             // WEB予約のセルは、画面には姓だけを出している。姓だけの文字のまま送られてきたら変更なし（フルネームを姓だけで上書きしない）
             $cur = Db::one('SELECT text, reservationId FROM cell WHERE storeId = ? AND date = ? AND time = ? AND bed = ?', [$sid, $date, $time, $bed]);
             if ($cur && $cur['reservationId'] && $text !== '' && $text === PublicApi::surnameCell((string)$cur['text'])) continue;
+            // 姓だけの文字に書き足したとき（「様」「（初診）」など）は、フルネームに戻して保存する（同じ人のまま。WEB予約を取り消さない）
+            if ($cur && $cur['reservationId']) $text = PublicApi::unmaskCell($text, (string)$cur['text']);
             // 画面が古いまま WEB予約のセル・ほかの端末が先に入れたセルを上書きしないようにする（prev＝画面が最後に知っていた内容）
             if (array_key_exists('prev', $c)) {
                 $ct = trim((string)($cur['text'] ?? '')); $pv = trim((string)$c['prev']);

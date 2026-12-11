@@ -31,7 +31,7 @@ const cellAt = (d, t, b) => d.cells.find((x) => x.time === t && x.bed === b);
 const rv = await api(p, 'POST', '/api/public/S001/reserve', { kind: 'NEW', date: D, time: 600, name: '見本 戻す', phone: '09011112222' });
 ok('準備：WEB 予約（初診 10:00）', rv[0] === 200, JSON.stringify(rv[1]).slice(0, 80));
 let d = await day();
-const c0 = d.cells.find((x) => x.time === 600 && x.text.includes('見本 戻す'));
+const c0 = d.cells.find((x) => x.time === 600 && x.web?.id === rv[1].id);
 const bed = c0.bed;
 await api(p, 'PUT', '/api/admin/cell-menus', { date: D, time: 600, bed, menus: ['自賠'] });
 await api(p, 'PUT', '/api/admin/visit', { date: D, time: 600, bed, visited: true });
@@ -44,7 +44,7 @@ ok('削除で氏名と 2 枠目が消え、WEB 予約は取消', !cellAt(d, 600,
 await p.getByRole('button', { name: /元に戻す/ }).first().click(); await p.waitForTimeout(2000);
 d = await day();
 const back = cellAt(d, 600, bed);
-ok('元に戻すで氏名と 2 枠目が戻る', back?.text?.includes('見本 戻す') && /上記初診/.test(cellAt(d, 615, bed)?.text ?? ''), JSON.stringify([back?.text, cellAt(d, 615, bed)?.text]));
+ok('元に戻すで氏名と 2 枠目が戻る', back?.text === '見本（初診）' && sql(`SELECT text FROM cell WHERE storeId=(SELECT id FROM store WHERE code='S001') AND date='${D}' AND time=600 AND bed=${bed}`).includes('見本 戻す') && /上記初診/.test(cellAt(d, 615, bed)?.text ?? ''), JSON.stringify([back?.text, cellAt(d, 615, bed)?.text]));
 ok('WEB 予約のつながりも戻る（予約は「予約中」）', !!back?.web && sql(`SELECT status FROM reservation WHERE name='見本 戻す'`) === 'BOOKED', JSON.stringify(back?.web ?? null));
 ok('2 枠目も WEB 予約につながる', sql(`SELECT COUNT(*) FROM cell WHERE reservationId=(SELECT id FROM reservation WHERE name='見本 戻す')`) === '2');
 ok('メニュー（自賠）と来院チェックも戻る', (back?.menus ?? []).includes('自賠') && back?.visited === true, JSON.stringify([back?.menus, back?.visited]));

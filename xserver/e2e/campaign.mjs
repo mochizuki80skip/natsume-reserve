@@ -148,7 +148,7 @@ for (let w = 0; w < 3 && !open; w++) {
 }
 const rv = (await api(s2, 'POST', '/api/public/S002/reserve', { kind: 'NEW', date: open[0], time: open[1], name: '見本 経路', phone: '09031313131', c: portal.code }))[1];
 ok('キャンペーンなしの URL から予約（キャンペーンは返らない）', rv.ok && rv.campaign === null, JSON.stringify(rv).slice(0, 160));
-const cell = (await api(s2, 'GET', `/api/admin/day?date=${open[0]}`))[1].data.cells.find((c) => c.text.includes('経路'));
+const cell = (await api(s2, 'GET', `/api/admin/day?date=${open[0]}`))[1].data.cells.find((c) => c.web?.id === rv.id && !c.text.includes('対応'));
 ok('予約表に 🎁 は出ない', cell && cell.web && !cell.web.campaign);
 await api(s2, 'PUT', '/api/admin/visit', { date: open[0], time: open[1], bed: cell.bed, visited: true });
 const k2 = ((await api(s2, 'GET', `/api/admin/karte?month=${open[0].slice(0, 7)}`))[1].rows ?? []).find((r) => r.name.includes('経路'));

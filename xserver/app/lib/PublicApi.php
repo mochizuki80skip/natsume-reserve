@@ -43,6 +43,20 @@ final class PublicApi
         return $no ? 'W-' . $no : '';
     }
 
+    /**
+     * 画面（姓だけ）で WEB予約のセルに書き足した文字を、フルネームに戻す（「見本（初診）様」→「見本 太郎（初診）様」）。
+     * 姓のあとが（…）・様・記号でないとき（「見本 次郎」など別の人）はそのまま
+     */
+    public static function unmaskCell(string $text, string $current): string
+    {
+        $cur = trim($current);
+        if ($text === '' || Text::isContinuationText($cur) || !preg_match('/^(.*?)((?:（[^）]*）)*)$/u', $cur, $m)) return $text;
+        $full = $m[1]; $sur = Text::surname($full);
+        if ($sur === $full || !str_starts_with($text, $sur) || str_starts_with($text, $full)) return $text;
+        $rest = mb_substr($text, mb_strlen($sur));
+        return preg_match('/^(?:$|（|様|[*＊※・\s]*$)/u', $rest) ? $full . $rest : $text;
+    }
+
     /** 予約表のセルの文字を、姓だけにする（「見本 太郎（初診）」→「見本（初診）」） */
     public static function surnameCell(string $text): string
     {

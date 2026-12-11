@@ -40,14 +40,14 @@ ok('グループでも枠の時刻でない時間は受けない', (await api(st
 // ---------- 予約表：WEB 予約のセルを別の人の名前に書き換える ----------
 const w = await api(st, 'POST', '/api/public/S001/reserve', { kind: 'NEW', date: D, time: 660, name: '見本 上書', phone: ph() });
 const bed = Number(sql(`SELECT bed FROM reservation WHERE id = '${w[1].id}'`));
-await api(st, 'PUT', '/api/admin/cells', { date: D, cells: [{ time: 660, bed, text: '見本 上書（初診）様', prev: '見本 上書（初診）' }] });
-ok('（初診）や「様」の付け外しだけなら WEB 予約のまま', sql(`SELECT status FROM reservation WHERE id = '${w[1].id}'`) === 'BOOKED' && sql(`SELECT COUNT(*) FROM cell WHERE reservationId = '${w[1].id}'`) === '2');
-await api(st, 'PUT', '/api/admin/cells', { date: D, cells: [{ time: 660, bed, text: '試験 別人', prev: '見本 上書（初診）様' }] });
+await api(st, 'PUT', '/api/admin/cells', { date: D, cells: [{ time: 660, bed, text: '見本（初診）様', prev: '見本（初診）' }] });
+ok('（初診）や「様」の付け外しだけなら WEB 予約のまま（画面は姓だけ・保存はフルネーム）', sql(`SELECT text FROM cell WHERE reservationId = '${w[1].id}' AND time = 660`) === '見本 上書（初診）様' && sql(`SELECT status FROM reservation WHERE id = '${w[1].id}'`) === 'BOOKED' && sql(`SELECT COUNT(*) FROM cell WHERE reservationId = '${w[1].id}'`) === '2');
+await api(st, 'PUT', '/api/admin/cells', { date: D, cells: [{ time: 660, bed, text: '試験 別人', prev: '見本（初診）様' }] });
 ok('別の人の名前に書き換えたら、WEB 予約は取消・セルは WEB 予約から外れる', sql(`SELECT status FROM reservation WHERE id = '${w[1].id}'`) === 'CANCELLED' && sql(`SELECT COUNT(*) FROM cell WHERE reservationId = '${w[1].id}'`) === '0' && sql(`SELECT COALESCE(reservationId, '') FROM cell WHERE date = '${D}' AND time = 660 AND bed = ${bed}`) === '');
 // 氏名のセルだけ消したとき（2 枠目が残る）も取消
 const w2 = await api(st, 'POST', '/api/public/S001/reserve', { kind: 'NEW', date: D, time: 690, name: '見本 一枠消', phone: ph() });
 const bed2 = Number(sql(`SELECT bed FROM reservation WHERE id = '${w2[1].id}'`));
-await api(st, 'PUT', '/api/admin/cells', { date: D, cells: [{ time: 690, bed: bed2, text: '', prev: '見本 一枠消（初診）' }] });
+await api(st, 'PUT', '/api/admin/cells', { date: D, cells: [{ time: 690, bed: bed2, text: '', prev: '見本（初診）' }] });
 ok('氏名のセルだけ消しても（2 枠目が残っても）、WEB 予約は取消', sql(`SELECT status FROM reservation WHERE id = '${w2[1].id}'`) === 'CANCELLED');
 
 // ---------- 2 回キャンセル・同時に動かす ----------

@@ -39,7 +39,7 @@ for (const [i, [date, time]] of slots.entries()) {
   ok(`準備：WEB 予約 ${i + 1}`, r[0] === 200, JSON.stringify(r[1]).slice(0, 80));
   ids.push(sql(`SELECT id FROM reservation WHERE name='見本 来院${i}'`));
 }
-const cellOf = async (i) => (await api(s1, 'GET', `/api/admin/day?date=${slots[i][0]}`))[1].data.cells.find((c) => c.text.includes(`来院${i}`));
+const cellOf = async (i) => (await api(s1, 'GET', `/api/admin/day?date=${slots[i][0]}`))[1].data.cells.find((c) => c.web?.id === ids[i] && !c.text.includes('対応')); // 予約表の WEB予約は姓だけなので、予約で探す
 // 0：来院チェック → 来院（新規）
 const c0 = await cellOf(0);
 await api(s1, 'PUT', '/api/admin/visit', { date: slots[0][0], time: c0.time, bed: c0.bed, visited: true });

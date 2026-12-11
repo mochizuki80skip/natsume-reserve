@@ -92,7 +92,7 @@ for (let w = 0; w < 3 && !open; w++) {
 const rv = await (await fetch(`${B}/api/public/S001/reserve`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'NEW', date: open[0], time: open[1], name: 'カード 経由', phone: '09012121212', via: 'card' }) })).json();
 ok('紹介カード経由の予約', rv.ok === true, JSON.stringify(rv));
 const day = (await api(p, 'GET', `/api/admin/day?date=${open[0]}`))[1].data;
-const c0 = day.cells.find((c) => c.text.includes('カード 経由'));
+const c0 = day.cells.find((c) => c.web?.id === rv.id && !c.text.includes('対応'));
 await api(p, 'PUT', '/api/admin/visit', { date: open[0], time: c0.time, bed: c0.bed, visited: true });
 const k = (await api(p, 'GET', `/api/admin/karte?month=${open[0].slice(0, 7)}`))[1];
 ok('初回カルテ集計のきっかけに「ギフトカード」', k.rows.some((r) => r.name === 'カード経由' && r.trig === 'ギフトカード'), JSON.stringify(k.rows.map((r) => [r.name, r.trig])));
