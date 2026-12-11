@@ -5,6 +5,8 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
 import { skipWhatsNew } from './seen.mjs';
+import { withRealNames } from './realname.mjs';
+
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003';
 const LOG = process.env.MAIL_LOG ?? '/tmp/natsume-mail.log';
 const br = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
@@ -18,7 +20,9 @@ async function login(code, pass, user) {
   await p.fill('input[type=password]', pass); await p.click('button[type=submit]'); await p.waitForURL((u) => !u.pathname.includes('/login')); await p.waitForTimeout(500);
   return p;
 }
-const api = (p, m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+const api0 = (p, m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+// 新患継続率などの行のお名前は「カルテNo 姓」なので、確認ではデータベースのフルネームに置き換える
+const api = async (...a) => withRealNames(a.find((x) => typeof x === 'string' && x.startsWith('/api')), await api0(...a));
 const mails = () => { try { return fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
 // 3 日後以降の平日（木・日・祝を除く）
 const D = (() => { const d = new Date(); d.setDate(d.getDate() + 3); for (;;) { const s = d.toISOString().slice(0, 10); if ([1, 2, 3, 5].includes(d.getDay()) && !['2026-11-03', '2026-11-23', '2027-01-01'].includes(s)) return s; d.setDate(d.getDate() + 1); } })();
@@ -55,16 +59,16 @@ ok('新三の方がいる時間は、WEB の新規は取れない（新規に数
 // 3) 今日の新三に来院チェック → 新患継続率（区分 新三）・通知（新自と同じ）
 const today = (await api(st, 'GET', '/api/admin/me'))[1].today;
 fs.rmSync(LOG, { force: true });
-await api(st, 'PUT', '/api/admin/cells', { date: today, cells: [{ time: 600, bed: 3, text: '試験 三郎（新三）' }] });
+await api(st, 'PUT', '/api/admin/cells', { date: today, cells: [{ time: 600, bed: 3, text: '丙野 三郎（新三）' }] });
 await api(st, 'PUT', '/api/admin/visit', { date: today, time: 600, bed: 3, visited: true });
-const k = (await api(st, 'GET', `/api/admin/karte?month=${today.slice(0, 7)}`))[1].rows.find((r) => r.name === '試験三郎');
+const k = (await api(st, 'GET', `/api/admin/karte?month=${today.slice(0, 7)}`))[1].rows.find((r) => r.name === '丙野三郎');
 ok('新患継続率に区分「新三」で入る（症状区分は事故第三者）', k?.kind === 'THIRD' && k?.symptomCat === '事故第三者', JSON.stringify(k && [k.kind, k.symptomCat]));
 const m = mails();
-ok('来院チェックで通知メール（【新三】第三者行為の初診・予約表のとおりの氏名）', m.length === 1 && m[0].subject.includes('【新三】') && m[0].subject.includes('第三者行為の初診') && m[0].body.includes('患者様：試験 三郎 様') && !m[0].subject.includes('三郎'), JSON.stringify(m.map((x) => x.subject)));
+ok('来院チェックで通知メール（【新三】第三者行為の初診・予約表のとおりの氏名）', m.length === 1 && m[0].subject.includes('【新三】') && m[0].subject.includes('第三者行為の初診') && m[0].body.includes('患者様：丙野 三郎 様') && !m[0].subject.includes('三郎'), JSON.stringify(m.map((x) => x.subject)));
 ok('事故日・事故内容の未入力に数える', (await api(st, 'GET', '/api/admin/me'))[1].accidentMissing >= 1);
 await st.goto(`${B}/admin/karte`); await st.waitForTimeout(1200);
 const sec = st.getByRole('region', { name: '新自・新三（事故）' });
-ok('継続率の下の一覧に新三の行', (await sec.locator('tr', { hasText: '試験三郎' }).textContent()).includes('新三'));
+ok('継続率の下の一覧に新三の行', (await sec.locator('tr', { hasText: '丙野' }).textContent()).includes('新三'));
 ok('上の件数に「新三 1」', (await st.textContent('main')).includes('新三 1'));
 
 // 4) 本部の新患・再来集計に区分「新三」

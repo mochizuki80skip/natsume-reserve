@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
 import { skipWhatsNew } from './seen.mjs';
-import { hasName } from './realname.mjs';
+import { hasName, withRealNames } from './realname.mjs';
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003';
 const ok = (l, c, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'} ${l} ${x}`); if (!c) process.exitCode = 1; };
 
@@ -75,7 +75,9 @@ skipWhatsNew(br);
 const errs = [];
 const p = await br.newPage({ viewport: { width: 1366, height: 1000 } }); p.on('pageerror', (e) => errs.push(e.message));
 const dialogs = []; p.on('dialog', (d) => { dialogs.push(d.message()); d.accept(); });
-const api = (m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+const api0 = (m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+// 新患継続率などの行のお名前は「カルテNo 姓」なので、確認ではデータベースのフルネームに置き換える
+const api = async (...a) => withRealNames(a.find((x) => typeof x === 'string' && x.startsWith('/api')), await api0(...a));
 await p.goto(`${B}/admin/login/S001`); await p.fill('input[type=password]', 'password'); await p.click('button[type=submit]'); await p.waitForURL(/admin\/day/);
 
 // 1) 窓口集計：10/2 にもう 1,000 円入っている → 上書き

@@ -1,12 +1,15 @@
 // Xserver（PHP）版：初回カルテ集計の確認（サンプル店舗 S001 と本部 HQ を使う）
 // 例：BASE_URL=http://127.0.0.1:3003 HQ_PASSWORD=... node e2e/karte.mjs
+import { withRealNames } from './realname.mjs';
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003';
 let cookie = '';
-const req = async (m, u, b) => {
+const req0 = async (m, u, b) => {
   const r = await fetch(B + u, { method: m, headers: { 'Content-Type': 'application/json', cookie }, body: b ? JSON.stringify(b) : undefined, redirect: 'manual' });
   const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
   return [r.status, await r.json().catch(() => null)];
 };
+// 新患継続率の行のお名前は「カルテNo 姓」なので、確認ではデータベースのフルネームに置き換える
+const req = async (m, u, b) => withRealNames(u, await req0(m, u, b));
 const ok = (label, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} ${label} ${extra}`); if (!cond) process.exitCode = 1; };
 
 await req('POST', '/api/admin/login', { code: 'S001', password: 'password' });

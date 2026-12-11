@@ -5,6 +5,8 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
 import { skipWhatsNew } from './seen.mjs';
+import { withRealNames } from './realname.mjs';
+
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003';
 const LOG = process.env.MAIL_LOG ?? '/tmp/natsume-mail.log';
 const br = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
@@ -18,7 +20,9 @@ async function login(code, pass, user, viewport = { width: 1300, height: 1000 })
   await p.fill('input[type=password]', pass); await p.click('button[type=submit]'); await p.waitForURL((u) => !u.pathname.includes('/login')); await p.waitForTimeout(500);
   return p;
 }
-const api = (p, m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+const api0 = (p, m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+// 新患継続率などの行のお名前は「カルテNo 姓」なので、確認ではデータベースのフルネームに置き換える
+const api = async (...a) => withRealNames(a.find((x) => typeof x === 'string' && x.startsWith('/api')), await api0(...a));
 const mails = () => { try { return fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
 
 const hq = await login('', process.env.HQ_PASSWORD ?? 'hq-pass', 'HQ');
@@ -42,31 +46,31 @@ const st = await login('S001', 'password');
 const today = (await api(st, 'GET', '/api/admin/me'))[1].today;
 const OLD = '2026-09-01';
 fs.rmSync(LOG, { force: true });
-await api(st, 'PUT', '/api/admin/cells', { date: today, cells: [{ time: 540, bed: 1, text: '見本 太郎（初自）' }] });
-await api(st, 'PUT', '/api/admin/cells', { date: OLD, cells: [{ time: 540, bed: 1, text: '試験 花子（初自）' }] });
+await api(st, 'PUT', '/api/admin/cells', { date: today, cells: [{ time: 540, bed: 1, text: '甲野 太郎（初自）' }] });
+await api(st, 'PUT', '/api/admin/cells', { date: OLD, cells: [{ time: 540, bed: 1, text: '丁野 花子（初自）' }] });
 await api(st, 'PUT', '/api/admin/visit', { date: today, time: 540, bed: 1, visited: true });
 await api(st, 'PUT', '/api/admin/visit', { date: OLD, time: 540, bed: 1, visited: true });
 let m = mails();
 ok('今日の新自の来院でメール 1 通（昔の日は送らない）', m.length === 1, JSON.stringify(m.map((x) => x.subject)));
 ok('送り先は全店の分と、その店舗のエリアの分だけ', m[0] && m[0].to.sort().join() === 'all@example.com,mg-s@example.com', m[0]?.to.join());
-ok('件名・本文（患者様は名字だけ。件名には出さない）', m[0] && m[0].subject.includes('【新自】') && m[0].body.includes('サンプル本店') && m[0].body.includes('患者様：見本 様') && !m[0].body.includes('太郎') && !m[0].subject.includes('見本'), m[0]?.body);
+ok('件名・本文（患者様は名字だけ。件名には出さない）', m[0] && m[0].subject.includes('【新自】') && m[0].body.includes('サンプル本店') && m[0].body.includes('患者様：甲野 様') && !m[0].body.includes('太郎') && !m[0].subject.includes('甲野'), m[0]?.body);
 // チェックを外して付け直しても、もう一度は送らない
 await api(st, 'PUT', '/api/admin/visit', { date: today, time: 540, bed: 1, visited: false });
 await api(st, 'PUT', '/api/admin/visit', { date: today, time: 540, bed: 1, visited: true });
 ok('付け直しても二重に送らない', mails().length === 1);
 // 予約表で姓と名のあいだに空白が無く、患者一覧にも無いときは、氏名の形から名字の見当をつける（漢字だけなら 2 文字など）
-await api(st, 'PUT', '/api/admin/cells', { date: today, cells: [{ time: 600, bed: 2, text: '見本次郎（初自）' }] });
+await api(st, 'PUT', '/api/admin/cells', { date: today, cells: [{ time: 600, bed: 2, text: '乙野次郎（初自）' }] });
 await api(st, 'PUT', '/api/admin/visit', { date: today, time: 600, bed: 2, visited: true });
 { const m2 = mails(); const b = m2[1]?.body ?? '';
-  ok('空白も患者一覧も無い氏名は、形から名字の見当をつけて出す（見本次郎 → 見本）', m2.length === 2 && b.includes('患者様：見本 様') && !b.includes('次郎'), b); }
+  ok('空白も患者一覧も無い氏名は、形から名字の見当をつけて出す（乙野次郎 → 乙野）', m2.length === 2 && b.includes('患者様：乙野 様') && !b.includes('次郎'), b); }
 await api(st, 'PUT', '/api/admin/visit', { date: today, time: 600, bed: 2, visited: false });
 await api(st, 'PUT', '/api/admin/cells', { date: today, cells: [{ time: 600, bed: 2, text: '' }] });
 // 空白が無くても、患者一覧（レセコン：「姓 名」）にあれば名字が分かる
-await api(st, 'POST', '/api/admin/patients', { rows: [{ no: '9001', name: '試験 三郎', kana: 'シケン サブロウ' }] });
-await api(st, 'PUT', '/api/admin/cells', { date: today, cells: [{ time: 630, bed: 3, text: '試験三郎（初自）' }] });
+await api(st, 'POST', '/api/admin/patients', { rows: [{ no: '9001', name: '丙野 三郎', kana: 'シケン サブロウ' }] });
+await api(st, 'PUT', '/api/admin/cells', { date: today, cells: [{ time: 630, bed: 3, text: '丙野三郎（初自）' }] });
 await api(st, 'PUT', '/api/admin/visit', { date: today, time: 630, bed: 3, visited: true });
 { const m3 = mails(); const b = m3[2]?.body ?? '';
-  ok('空白が無くても患者一覧にあれば名字だけ出す', m3.length === 3 && b.includes('患者様：試験 様') && !b.includes('三郎'), b); }
+  ok('空白が無くても患者一覧にあれば名字だけ出す', m3.length === 3 && b.includes('患者様：丙野 様') && !b.includes('三郎'), b); }
 await api(st, 'PUT', '/api/admin/visit', { date: today, time: 630, bed: 3, visited: false });
 await api(st, 'PUT', '/api/admin/cells', { date: today, cells: [{ time: 630, bed: 3, text: '' }] });
 
@@ -76,16 +80,16 @@ const me1 = (await api(st, 'GET', '/api/admin/me'))[1];
 ok('未入力の数（前の月も含めて 2 件）', me1.accidentMissing === 2, String(me1.accidentMissing));
 await st.goto(`${B}/admin/karte`); await st.waitForTimeout(1200);
 const sec = st.getByRole('region', { name: '新自・新三（事故）' });
-ok('継続率の下に新自の一覧（この月の分＋ほかの月の未入力）', await sec.isVisible() && (await sec.textContent()).includes('見本太郎') && (await sec.textContent()).includes('ほかの月の未入力（1件）') && (await sec.textContent()).includes('未入力 2件'));
+ok('継続率の下に新自の一覧（この月の分＋ほかの月の未入力）', await sec.isVisible() && (await sec.textContent()).includes('甲野') && !(await sec.textContent()).includes('甲野太郎') && (await sec.textContent()).includes('ほかの月の未入力（1件）') && (await sec.textContent()).includes('未入力 2件'));
 ok('メニューに赤い数字', (await st.getByRole('link', { name: /新患継続率/ }).first().textContent()).includes('2'));
 // 今日の行の事故日・事故内容を入れる（9/18 → 初診日より前の日）
-const row = sec.locator('tr', { hasText: '見本太郎' });
+const row = sec.locator('tr', { hasText: '甲野' }); // 画面のお名前は「カルテNo 姓」
 await row.getByLabel('事故日').fill('9/18'); await row.getByLabel('事故日').press('Enter'); await st.waitForTimeout(500);
 await row.getByLabel('事故内容').fill('信号待ちで停車中に後ろから追突された'); await row.getByLabel('事故内容').blur(); await st.waitForTimeout(1200);
 const k = (await api(st, 'GET', `/api/admin/karte?month=${today.slice(0, 7)}`))[1].rows.find((r) => r.kind === 'ACCIDENT');
 ok('事故日・事故内容が保存される（事故日は初診日より前の日）', k.accidentDate === `${Number(today.slice(5, 7)) >= 9 ? today.slice(0, 4) : Number(today.slice(0, 4)) - 1}-09-18` && k.accidentNote === '信号待ちで停車中に後ろから追突された', JSON.stringify([k.accidentDate, k.accidentNote]));
 ok('未入力が 1 件に減り、メニューの数字も変わる', (await sec.textContent()).includes('未入力 1件') && (await st.getByRole('link', { name: /新患継続率/ }).first().textContent()).includes('1'));
-ok('ほかの月の行もここで入れられる', await sec.locator('tr', { hasText: '試験花子' }).getByLabel('事故内容').isVisible());
+ok('ほかの月の行もここで入れられる', await sec.locator('tr', { hasText: '丁野' }).getByLabel('事故内容').isVisible());
 
 // 患者様のページ：店舗えらびの上・予約ページのいちばん下（どの段階でも）
 const pub = await (await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true })).newPage();

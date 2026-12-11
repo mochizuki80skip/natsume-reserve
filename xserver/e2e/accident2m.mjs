@@ -4,6 +4,8 @@ import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
 import { skipWhatsNew } from './seen.mjs';
+import { withRealNames } from './realname.mjs';
+
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003', O = new URL('./', import.meta.url).pathname + 'out-';
 const DB = process.env.DB_NAME ?? 'booking';
 const sql = (q) => execSync(`mysql -uroot --default-character-set=utf8mb4 -N ${DB}`, { input: q }).toString().trim();
@@ -18,29 +20,31 @@ async function login(code, pass, user) {
   await p.fill('input[type=password]', pass); await p.click('button[type=submit]'); await p.waitForURL((u) => !u.pathname.includes('/login')); await p.waitForLoadState('networkidle');
   return p;
 }
-const api = (p, m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+const api0 = (p, m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+// 新患継続率などの行のお名前は「カルテNo 姓」なので、確認ではデータベースのフルネームに置き換える
+const api = async (...a) => withRealNames(a.find((x) => typeof x === 'string' && x.startsWith('/api')), await api0(...a));
 const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const back = (months, days = 0) => { const d = new Date(`${today}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - months); d.setUTCDate(d.getUTCDate() - days); return d.toISOString().slice(0, 10); };
 const s1 = await login('S001', 'password');
 const add = async (p, date, patch) => { const rr = await api(p, 'POST', '/api/admin/karte', { date }); if (!rr[1]?.row) console.log('ADD', JSON.stringify(rr)); const id = rr[1].row.id; await api(p, 'PATCH', '/api/admin/karte', { id, patch }); return id; };
-const oldA = await add(s1, back(2, 5), { kind: 'ACCIDENT', name: '見本 二月', trig: '交通事故HP' });
+const oldA = await add(s1, back(2, 5), { kind: 'ACCIDENT', name: '乙野 二月', trig: '交通事故HP' });
 await add(s1, back(1), { kind: 'ACCIDENT', name: '見本 一月' });
-const oldT = await add(s1, back(3), { kind: 'THIRD', name: '見本 三月' });
+const oldT = await add(s1, back(3), { kind: 'THIRD', name: '甲野 三月' });
 const s2 = await login('S002', 'password');
 await add(s2, back(2, 1), { kind: 'ACCIDENT', name: '見本 別店' });
 
 // ---- 店舗
 let r = (await api(s1, 'GET', '/api/admin/accidents/two-months'))[1];
-ok('店舗：2ヶ月たった新自・新三だけ（自店舗）', r.rows.map((x) => x.name).sort().join(',') === '見本三月,見本二月', r.rows.map((x) => x.name).join(','));
+ok('店舗：2ヶ月たった新自・新三だけ（自店舗）', r.rows.map((x) => x.name).sort().join(',') === ['甲野三月', '乙野二月'].sort().join(','), r.rows.map((x) => x.name).join(','));
 ok('メニューに未選択の件数', (await api(s1, 'GET', '/api/admin/me'))[1].accidentTwoMonths === 2);
 await s1.goto(`${B}/admin/karte`); await s1.waitForLoadState('networkidle');
 const sec = s1.getByRole('region', { name: '2ヶ月経過の交通事故の患者様' });
 ok('新患継続率の下に出る（きっかけ・経過）', (await sec.textContent()).includes('交通事故HP') && (await sec.textContent()).includes('2ヶ月5日'), await sec.textContent());
-await sec.getByLabel('見本二月 の状態').selectOption('CONT'); await s1.waitForTimeout(800);
-ok('「継続」はリストに残る', (await api(s1, 'GET', '/api/admin/accidents/two-months'))[1].rows.some((x) => x.name === '見本二月' && x.status === 'CONT'));
-await sec.getByLabel('見本三月 の状態').selectOption('END'); await s1.waitForTimeout(800);
+await sec.getByLabel(/乙野 の状態/).selectOption('CONT'); await s1.waitForTimeout(800);
+ok('「継続」はリストに残る', (await api(s1, 'GET', '/api/admin/accidents/two-months'))[1].rows.some((x) => x.name === '乙野二月' && x.status === 'CONT'));
+await sec.getByLabel(/甲野 の状態/).selectOption('END'); await s1.waitForTimeout(800);
 r = (await api(s1, 'GET', '/api/admin/accidents/two-months'))[1];
-ok('「終了」はリストから外れる', !r.rows.some((x) => x.name === '見本三月') && r.rows.length === 1);
+ok('「終了」はリストから外れる', !r.rows.some((x) => x.name === '甲野三月') && r.rows.length === 1);
 ok('未選択がなくなればメニューの数字も 0', (await api(s1, 'GET', '/api/admin/me'))[1].accidentTwoMonths === 0);
 await s1.screenshot({ path: O + 'accident2m-store.png', fullPage: true });
 

@@ -5,6 +5,8 @@ import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
 import { skipWhatsNew } from './seen.mjs';
+import { withRealNames } from './realname.mjs';
+
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003';
 const DB = process.env.DB_NAME ?? 'booking';
 const sql = (q) => execSync(`mysql -uroot --default-character-set=utf8mb4 -N ${DB}`, { input: q }).toString().trim();
@@ -18,7 +20,9 @@ async function login(code, pass, user) {
   await p.fill('input[type=password]', pass); await p.click('button[type=submit]'); await p.waitForURL((u) => !u.pathname.includes('/login')); await p.waitForLoadState('networkidle');
   return p;
 }
-const api = (p, m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+const api0 = (p, m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+// 新患継続率などの行のお名前は「カルテNo 姓」なので、確認ではデータベースのフルネームに置き換える
+const api = async (...a) => withRealNames(a.find((x) => typeof x === 'string' && x.startsWith('/api')), await api0(...a));
 sql('DELETE FROM rate_limit');
 const hq = await login('', process.env.HQ_PASSWORD ?? 'hq-pass', 'HQ');
 
@@ -85,12 +89,12 @@ ok('紹介他事業は必須の設定にできない（いつも必須）', (awa
 
 // ---------- 店舗：手で入れるときは選べる・空でも未入力にしない ----------
 const add = await api(s1, 'POST', '/api/admin/karte', { date: slots[0][0] });
-await api(s1, 'PATCH', '/api/admin/karte', { id: add[1].row.id, patch: { trig: 'チラシ', name: '見本 手入力' } });
+await api(s1, 'PATCH', '/api/admin/karte', { id: add[1].row.id, patch: { trig: 'チラシ', name: '甲野 手入力' } });
 const mf = async (trig) => ((await api(hq, 'GET', `/api/admin/hq/karte?from=${slots[0][0]}&to=${slots[0][0]}`))[1].rows ?? []).find((r) => r.store === 'S001' && r.trig === trig && r.trigDetail === '')?.missingFields;
 const m1 = await mf('チラシ');
 ok('店舗：チラシの内訳は空でも未入力にしない', Array.isArray(m1) && !m1.includes('trigDetail'), JSON.stringify(m1));
 await s1.goto(`${B}/admin/karte?month=${slots[0][0].slice(0, 7)}`); await s1.waitForLoadState('networkidle');
-const sel = s1.locator('tr', { has: s1.locator('input[value="見本手入力"]') }).getByLabel('内訳');
+const sel = s1.locator('tr', { has: s1.locator('input[value$="甲野"]') }).getByLabel('内訳');
 ok('店舗：チラシの内訳を選べる', (await sel.locator('option').allInnerTexts()).includes('通常'));
 await sel.selectOption('通常'); await s1.waitForTimeout(800);
 ok('店舗：選んだ内訳が保存される', sql(`SELECT trigDetail FROM karte WHERE id='${add[1].row.id}'`) === '通常');

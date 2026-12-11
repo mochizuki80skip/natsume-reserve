@@ -4,6 +4,8 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
 import { exportFetch, openExport } from './exporthelper.mjs';
 import { skipWhatsNew } from './seen.mjs';
+import { withRealNames } from './realname.mjs';
+
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003', O = new URL('./', import.meta.url).pathname + 'out-';
 const br = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 skipWhatsNew(br);
@@ -16,20 +18,22 @@ async function login(code, pass, user) {
   await p.fill('input[type=password]', pass); await p.click('button[type=submit]'); await p.waitForURL((u) => !u.pathname.includes('/login')); await p.waitForLoadState('networkidle');
   return p;
 }
-const api = (p, m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+const api0 = (p, m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+// 新患継続率などの行のお名前は「カルテNo 姓」なので、確認ではデータベースのフルネームに置き換える
+const api = async (...a) => withRealNames(a.find((x) => typeof x === 'string' && x.startsWith('/api')), await api0(...a));
 const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const back = (months) => { const d = new Date(`${today}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - months); return d.toISOString().slice(0, 10); };
 const s1 = await login('S001', 'password');
-{ const id = (await api(s1, 'POST', '/api/admin/karte', { date: back(3) }))[1].row.id; await api(s1, 'PATCH', '/api/admin/karte', { id, patch: { kind: 'ACCIDENT', name: '見本 終了', sex: '♂', age: '42', accidentDate: back(3), accidentNote: '停車中に追突された' } }); }
+{ const id = (await api(s1, 'POST', '/api/admin/karte', { date: back(3) }))[1].row.id; await api(s1, 'PATCH', '/api/admin/karte', { id, patch: { kind: 'ACCIDENT', name: '甲野 終了', sex: '♂', age: '42', accidentDate: back(3), accidentNote: '停車中に追突された' } }); }
 
 await s1.goto(`${B}/admin/jibai`); await s1.waitForLoadState('networkidle');
 const sec = s1.getByRole('region', { name: '交通事故患者様 終了報告' });
 await sec.getByLabel('2ヶ月経過のリストから選ぶ').selectOption({ index: 1 }); await s1.waitForTimeout(800);
 const c1 = sec.getByRole('group', { name: '終了報告 1件目' });
-ok('2ヶ月経過のリストから選ぶと、氏名・年齢・事故日・事故内容が入る', (await c1.getByLabel('患者氏名').inputValue()) === '見本終了' && (await c1.getByLabel('年齢').inputValue()) === '40代' && (await c1.getByLabel('発生機序').inputValue()).includes('追突') && await c1.getByRole('radio', { name: '男性' }).isChecked());
+ok('2ヶ月経過のリストから選ぶと、氏名・年齢・事故日・事故内容が入る', (await c1.getByLabel('患者氏名').inputValue()).endsWith('甲野') && (await c1.getByLabel('年齢').inputValue()) === '40代' && (await c1.getByLabel('発生機序').inputValue()).includes('追突') && await c1.getByRole('radio', { name: '男性' }).isChecked());
 await sec.getByRole('button', { name: '＋ 患者様を追加' }).click();
 await sec.getByRole('button', { name: /申請する（2 件）/ }).click();
-ok('未入力があると申請しない（どの件のどの欄か）', (await sec.getByRole('status').textContent()).includes('1件目（見本終了）職業'), await sec.getByRole('status').textContent());
+ok('未入力があると申請しない（どの件のどの欄か）', /1件目（[^）]*甲野）職業/.test(await sec.getByRole('status').textContent()), await sec.getByRole('status').textContent());
 const fill = async (c, name) => {
   if (name) await c.getByLabel('患者氏名').fill(name);
   if (!(await c.getByRole('radio', { name: '男性' }).isChecked())) await c.getByRole('radio', { name: '女性' }).check();
@@ -48,11 +52,11 @@ const fill = async (c, name) => {
 };
 await fill(c1);
 ok('通院期間の月数ぶん施術内容の欄が出る（3ヶ月 → 3 つ）', (await c1.getByLabel(/ヶ月目$/).count()) === 3);
-await fill(sec.getByRole('group', { name: '終了報告 2件目' }), '見本 二人目');
+await fill(sec.getByRole('group', { name: '終了報告 2件目' }), '乙野 二人目');
 await s1.screenshot({ path: O + 'accidentend-form.png', fullPage: true });
 await sec.getByRole('button', { name: /申請する（2 件）/ }).click(); await s1.waitForTimeout(1200);
 ok('まとめて申請できる', (await sec.getByRole('status').textContent()).includes('2 件の終了報告を申請しました'));
-ok('申請した方は 2ヶ月経過のリストから外れる', !(await api(s1, 'GET', '/api/admin/accidents/two-months'))[1].rows.some((r) => r.name === '見本終了'));
+ok('申請した方は 2ヶ月経過のリストから外れる', !(await api(s1, 'GET', '/api/admin/accidents/two-months'))[1].rows.some((r) => r.name === '甲野終了'));
 await s1.reload(); await s1.waitForLoadState('networkidle');
 ok('申請したら入力欄は空になる（このパソコンに残さない）', (await sec.getByRole('group', { name: /終了報告 1件目/ }).count()) === 0);
 const ym = today.slice(0, 7);
@@ -64,7 +68,7 @@ ok('必須が欠けた申請はサーバーでも受けない', (await api(s1, '
 const hq = await login('', process.env.HQ_PASSWORD ?? 'hq-pass', 'HQ');
 await hq.goto(`${B}/admin/accident-ends`); await hq.waitForLoadState('networkidle');
 ok('本部：全店の終了報告（店舗名・件数）', (await hq.getByRole('group', { name: '件数' }).textContent()).includes('2 件') && (await hq.locator('table').textContent()).includes('サンプル本店'));
-await hq.getByRole('row', { name: /終了報告 (\d+ )?見本/ }).first().getByRole('button', { name: '詳しく' }).click();
+await hq.getByRole('row', { name: /終了報告 (\d+ )?(見本|甲野|乙野)/ }).first().getByRole('button', { name: '詳しく' }).click();
 ok('詳しく：発生機序・各月の施術内容', (await hq.locator('table').textContent()).includes('むち打ち') && (await hq.locator('table').textContent()).includes('見本市の交差点'));
 await hq.getByRole('button', { name: '年ごと' }).click(); await hq.waitForTimeout(600);
 ok('年ごと：月ごとの件数も出る', (await hq.getByRole('group', { name: '件数' }).textContent()).includes(`${Number(ym.slice(5))}月 2`));
