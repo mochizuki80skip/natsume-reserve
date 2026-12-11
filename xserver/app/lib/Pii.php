@@ -55,10 +55,60 @@ final class Pii
     public static function cellLabel(string $storeId, ?string $text, ?string $cardNo = null, ?string $resNo = null): string
     {
         $t = trim((string)$text);
-        if ($t === '' || Text::isContinuationText($t) || !Availability::isPatientText($t)) return $t;
-        $lead = Karte::leadingCardNo($t);
-        if ($lead !== '') { $cardNo = $cardNo ?: $lead; $t = trim(preg_replace('/^[\s\x{3000}]*[0-9０-９]+[\s\x{3000}]*/u', '', $t) ?? $t); }
-        if (!preg_match('/^(.*?)((?:（|\(|様|さん|[0-9０-９]{1,3}$).*)$/u', $t, $m) || trim($m[1]) === '') $m = [$t, $t, ''];
-        return self::label($storeId, trim($m[1]), $cardNo, $resNo) . $m[2];
+        if (!self::isNameCell($t)) return $t;
+        [$lead, $name, $rest] = self::splitCell($t);
+        if ($name === '' || preg_match('/^[0-9０-９\s\x{3000}]*$/u', $name)) return $t;
+        if ($lead !== '') $cardNo = $cardNo ?: Karte::leadingCardNo($t);
+        return self::label($storeId, $name, $cardNo, $resNo) . $rest;
+    }
+
+    /** お名前の入ったセルか（空・2 枠目・休みなどの印・カルテNo の数字だけ（打っている途中）は違う） */
+    public static function isNameCell(string $t): bool
+    {
+        return $t !== '' && !Text::isContinuationText($t) && Availability::isPatientText($t) && !preg_match('/^[0-9０-９\s\x{3000}]+$/u', $t);
+    }
+
+    /** セルの文字を [頭のカルテNo（空白込み）, お名前, そのあと（（初診）・様・回数・メモ）] に分ける */
+    public static function splitCell(string $text): array
+    {
+        $t = trim($text);
+        $lead = '';
+        if (preg_match('/^[0-9０-９]{2,8}[\s\x{3000}]*(?=[^\s\x{3000}0-9０-９])/u', $t, $m)) { $lead = $m[0]; $t = mb_substr($t, mb_strlen($m[0])); }
+        if (!preg_match('/^(.*?)((?:（|\(|様|さん|[0-9０-９]{1,3}$).*)$/u', $t, $mm) || trim($mm[1]) === '') return [$lead, $t, ''];
+        $name = rtrim($mm[1]);
+        return [$lead, $name, mb_substr($t, mb_strlen($name))];
+    }
+
+    /**
+     * 画面（「カルテNo 姓」）で書き足した文字を、フルネームに戻して保存するための文字にする。
+     * 例：今のセル「見本 太郎（再来）」・画面「1600 見本（再来）」に「様6」を足した「1600 見本（再来）様6」→「見本 太郎（再来）様6」。
+     * 画面の形で始まっていない（別の人の名前に書き換えた）・「見本 次郎」のように別の方の「姓 名」になったときはそのまま
+     */
+    public static function unmaskCell(string $storeId, string $text, ?string $current, ?string $cardNo = null): string
+    {
+        $cur = trim((string)$current);
+        if ($text === '' || !self::isNameCell($cur)) return $text;
+        [$lead, $name, ] = self::splitCell($cur);
+        if ($name === '' || preg_match('/^[0-9０-９\s\x{3000}]*$/u', $name)) return $text;
+        if ($lead !== '') $cardNo = $cardNo ?: Karte::leadingCardNo($cur);
+        foreach (array_unique([self::label($storeId, $name, $cardNo), Text::surname(Karte::nameOfText($name))]) as $p) {
+            if ($p === '' || !str_starts_with($text, $p) || str_starts_with($text, $lead . $name)) continue;
+            $rest = mb_substr($text, mb_strlen($p));
+            if (preg_match('/^[\s\x{3000}]+([\x{4E00}-\x{9FFF}々ぁ-んァ-ヶー]{1,4})$/u', $rest, $g) && !in_array($g[1], ['様', 'さま', 'さん'], true)) return $text; // 別の方の「姓 名」
+            return $lead . $name . $rest;
+        }
+        return $text;
+    }
+
+    /**
+     * カルテNo を入れて「1600 見本」の形になった文字を、患者一覧などのフルネームに戻して保存するための文字にする。
+     * $fullName：そのカルテNo のフルネーム（分からなければ null でそのまま）
+     */
+    public static function fromCard(string $storeId, string $text, string $cardNo, ?string $fullName): string
+    {
+        if ($text === '' || $cardNo === '' || !$fullName) return $text;
+        $p = self::label($storeId, $fullName, $cardNo);
+        if (!str_starts_with($text, $p)) return $text;
+        return $fullName . mb_substr($text, mb_strlen($p));
     }
 }

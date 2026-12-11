@@ -9,7 +9,7 @@ import { isPatientText } from '@/lib/availability';
 import { isAm } from '@/lib/hours';
 import { planPaste } from '@/lib/paste';
 import { categorizeCell, cellState, isContinuationText, type CellState } from '@/lib/attendance';
-import { findDuplicates } from '@/lib/duplicates';
+import type { DupGroup } from '@/lib/duplicates';
 import { formatJpPhone } from '@/lib/format';
 import NextDateInput from './NextDateInput';
 import BlockPanel, { blockBedsText, kindStopShort, kindStopText } from './BlockPanel';
@@ -64,6 +64,10 @@ export default function DayGrid({ data, published, today, onRefresh, onEdited }:
   const [phoneDlg, setPhoneDlg] = useState<{ time: number; bed: number; phoneOnly?: { name: string; phone: string } } | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const webInfo = useMemo(() => new Map(data.cells.filter((c) => c.web).map((c) => [key(c.time, c.bed), c.web!])), [data.cells]);
+  // 同じお名前（フルネーム）の予約が入っているほかのセル（サーバーが調べた場所。画面のお名前は「カルテNo 姓」なので画面では比べない）。保存した直後の分で上書き
+  const [sameSaved, setSameSaved] = useState<Map<string, string[]>>(() => new Map());
+  useEffect(() => { setSameSaved(new Map()); }, [data.cells]);
+  const sameMap = useMemo(() => { const m = new Map(data.cells.map((c) => [key(c.time, c.bed), c.same ?? []] as [string, string[]])); for (const [k, v] of sameSaved) m.set(k, v); return m; }, [data.cells, sameSaved]);
   const [day, setDay] = useState(data.day);
   // キャンセル名簿で入れた次回予約日（画面上の集計にすぐ反映する）
   const [nextDates, setNextDates] = useState<Map<string, string>>(() => new Map());
@@ -171,6 +175,23 @@ export default function DayGrid({ data, published, today, onRefresh, onEdited }:
       const conflicts = j.conflicts ?? [];
       const lost = new Set(conflicts.map((c) => key(c.time, c.bed)));
       for (const c of batch) if (!lost.has(key(c.time, c.bed))) serverText.current.set(key(c.time, c.bed), c.text);
+      // 保存したセルは、画面の文字を「カルテNo 姓」にそろえる（打っている途中・そのあと書き換えたセルはそのまま）。同じお名前のセルも受け取る
+      const saved = (j as { saved?: { time: number; bed: number; text: string; same: string[] }[] }).saved ?? [];
+      if (saved.length) {
+        const sent = new Map(batch.map((c) => [key(c.time, c.bed), c.text]));
+        setCells((m) => {
+          let n: Map<string, string> | null = null;
+          for (const x of saved) {
+            const k = key(x.time, x.bed);
+            if (lost.has(k) || dirty.current.has(k) || m.get(k) !== sent.get(k) || x.text === m.get(k)) continue;
+            n ??= new Map(m); n.set(k, x.text); serverText.current.set(k, x.text);
+            // 「元に戻す」の記録も、画面の文字（「カルテNo 姓」）にそろえる（そろえないと「内容が変わっていた」と出て戻せない）
+            for (const h of history.current) if (!('move' in h)) for (const y of h) if (y.k === k && y.after === sent.get(k)) y.after = x.text;
+          }
+          return n ?? m;
+        });
+        setSameSaved((m) => { const n = new Map(m); for (const x of saved) n.set(key(x.time, x.bed), x.same); return n; });
+      }
       if (conflicts.length) {
         // 先に WEB予約が入っていたセル：入力は保存せず、WEB予約を表示し直す
         setCells((m) => { const n = new Map(m); for (const c of conflicts) n.set(key(c.time, c.bed), c.text); return n; });
@@ -276,22 +297,21 @@ export default function DayGrid({ data, published, today, onRefresh, onEdited }:
   // 入力中のセルは、入れ終わる（ほかのセルへ移る）まで数えない。名前を入れたとき・WEB 予約などが入ったときに新しく重なったら知らせる
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const dups = useMemo(() => {
-    // WEB予約のセルは姓だけなので画面では比べない（同じ姓の別の方を重複と間違えないように）。サーバーが調べた「同じお名前のセル」を使う
-    const m = new Map([...cells].filter(([k]) => !webInfo.get(k)));
-    if (editingKey) m.delete(editingKey);
-    const out = findDuplicates(m);
+    // 画面のお名前は「カルテNo 姓」なので画面の文字では比べない（同じ姓の別の方を重複と間違えないように）。サーバーが調べた「同じお名前のセル」を使う
+    const out: DupGroup[] = [];
     const seen = new Set<string>();
-    for (const [k, w] of webInfo) {
-      if (!w?.same?.length || !(cells.get(k) ?? '').trim()) continue;
-      const places = [k, ...w.same.filter((o) => o !== editingKey && (cells.get(o) ?? '').trim())].sort();
+    for (const [k, same] of sameMap) {
+      if (k === editingKey || !same.length || !(cells.get(k) ?? '').trim()) continue;
+      const places = [k, ...same.filter((o) => o !== editingKey && (cells.get(o) ?? '').trim())].sort();
       if (places.length < 2) continue;
-      const key = `web:${places.join(',')}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({ key, name: `${(cells.get(k) ?? '').replace(/\s*[（(][^）)]*[）)]\s*$/, '')}（WEB予約 ${w.no ?? ''}）`, places: places.map((p) => { const [time, bed] = p.split(':').map(Number); return { time, bed }; }).sort((a, b) => a.time - b.time || a.bed - b.bed) });
+      const gk = places.join(',');
+      if (seen.has(gk)) continue;
+      seen.add(gk);
+      const w = webInfo.get(k);
+      out.push({ key: gk, name: `${(cells.get(k) ?? '').replace(/\s*[（(][^）)]*[）)]\s*$/, '')}${w?.no ? `（WEB予約 ${w.no}）` : ''}`, places: places.map((p) => { const [time, bed] = p.split(':').map(Number); return { time, bed }; }).sort((a, b) => a.time - b.time || a.bed - b.bed) });
     }
     return out;
-  }, [cells, editingKey, webInfo]);
+  }, [cells, editingKey, webInfo, sameMap]);
   const dupAlerted = useRef<Set<string> | null>(null);
   useEffect(() => {
     const now = new Set(dups.map((d) => d.key));

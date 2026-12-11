@@ -168,19 +168,24 @@ function adm_cells_put(): never
             $bed = Http::int($c, 'bed', 0, 20);
             $text = mb_substr(trim((string)($c['text'] ?? '')), 0, 100);
             if ($bed > $beds) continue;
-            // WEB予約のセルは、画面には姓だけを出している。姓だけの文字のまま送られてきたら変更なし（フルネームを姓だけで上書きしない）
-            $cur = Db::one('SELECT c.text, c.reservationId, r.name AS rName FROM cell c LEFT JOIN reservation r ON r.id = c.reservationId WHERE c.storeId = ? AND c.date = ? AND c.time = ? AND c.bed = ?', [$sid, $date, $time, $bed]);
-            if ($cur && $cur['reservationId'] && $text !== '' && $text === PublicApi::surnameCell((string)$cur['text'], $cur['rName'])) continue;
-            // 姓だけの文字に書き足したとき（「様」「（初診）」など）は、フルネームに戻して保存する（同じ人のまま。WEB予約を取り消さない）
-            if ($cur && $cur['reservationId']) $text = PublicApi::unmaskCell($text, (string)$cur['text'], $cur['rName']);
+            // 予約表の画面のお名前は「カルテNo 姓」（フルネームは出さない）。画面の文字のまま送られてきたら変更なし（フルネームを短い形で上書きしない）
+            $cur = Db::one('SELECT c.text, c.reservationId, c.cardNo, r.cardNo AS rCardNo FROM cell c LEFT JOIN reservation r ON r.id = c.reservationId WHERE c.storeId = ? AND c.date = ? AND c.time = ? AND c.bed = ?', [$sid, $date, $time, $bed]);
+            $curCard = $cur ? ((string)($cur['cardNo'] ?? '') !== '' ? (string)$cur['cardNo'] : ($cur['rCardNo'] ?? null)) : null;
+            $curLabel = $cur ? Pii::cellLabel($sid, (string)$cur['text'], $curCard) : '';
+            if ($cur && $text !== '' && $text === $curLabel) continue;
+            // 画面の文字に書き足したとき（「様」「（初診）」・メモなど）は、フルネームに戻して保存する（同じ人のまま。WEB予約を取り消さない）
+            if ($cur) $text = Pii::unmaskCell($sid, $text, (string)$cur['text'], $curCard);
+            // カルテNo を入れて「1600 見本」になった入力は、患者一覧などのフルネームで保存する（数え方は今までどおり氏名でも）
+            $inCard = Text::halfNo((string)($c['cardNo'] ?? ''));
+            if ($inCard !== '') $text = Pii::fromCard($sid, $text, $inCard, adm_card_name($sid, patient_no($inCard)));
             // 画面が古いまま WEB予約のセル・ほかの端末が先に入れたセルを上書きしないようにする（prev＝画面が最後に知っていた内容）
             if (array_key_exists('prev', $c)) {
                 $ct = trim((string)($cur['text'] ?? '')); $pv = trim((string)$c['prev']);
-                if ($cur && $cur['reservationId']) $ct = PublicApi::surnameCell($ct, $cur['rName']); // 画面が知っているのは姓だけの文字
+                $known = $pv === $ct || ($cur && $pv === $curLabel); // 画面が知っているのは「カルテNo 姓」の文字
                 // 画面では空きだったセルに、ほかの端末が先に別の内容を入れていたら、上書きしない（同じ人の打ち足し・打ち直しは OK）
                 $other = $pv === '' && $ct !== '' && ($text === '' || (!str_starts_with($text, $ct) && !str_starts_with($ct, $text)));
-                if ($cur && $ct !== $pv && $ct !== $text && ($cur['reservationId'] || $other)) {
-                    $conflicts[] = ['time' => $time, 'bed' => $bed, 'text' => $cur['reservationId'] ? PublicApi::surnameCell((string)$cur['text'], $cur['rName']) : (string)$cur['text']];
+                if ($cur && !$known && $ct !== $text && ($cur['reservationId'] || $other)) {
+                    $conflicts[] = ['time' => $time, 'bed' => $bed, 'text' => $curLabel];
                     continue;
                 }
             }
@@ -201,11 +206,12 @@ function adm_cells_put(): never
                 if ($wasText === '') {
                     $lg = Db::one("SELECT id, snap FROM cell_log WHERE storeId = ? AND date = ? AND time = ? AND bed = ? AND `after` = '' AND `before` = ? AND snap IS NOT NULL AND createdAt >= ? ORDER BY createdAt DESC LIMIT 1",
                         [$sid, $date, $time, $bed, $text, date('Y-m-d H:i:s', strtotime(Time::nowJstDateTime()) - 3600)]);
-                    // WEB予約のセルは画面に姓だけを出しているので、姓だけの文字で戻されたら、消す前のフルネームで戻す
+                    // 画面は「カルテNo 姓」なので、その形で戻されたら、消す前のフルネームで戻す
                     if (!$lg) {
-                        foreach (Db::all("SELECT l.id, l.snap, l.`before`, r.name AS rName FROM cell_log l LEFT JOIN reservation r ON r.id = JSON_UNQUOTE(JSON_EXTRACT(l.snap, '$.rid')) WHERE l.storeId = ? AND l.date = ? AND l.time = ? AND l.bed = ? AND l.`after` = '' AND l.snap IS NOT NULL AND l.createdAt >= ? ORDER BY l.createdAt DESC LIMIT 5",
+                        foreach (Db::all("SELECT l.id, l.snap, l.`before`, r.cardNo AS rCardNo FROM cell_log l LEFT JOIN reservation r ON r.id = JSON_UNQUOTE(JSON_EXTRACT(l.snap, '$.rid')) WHERE l.storeId = ? AND l.date = ? AND l.time = ? AND l.bed = ? AND l.`after` = '' AND l.snap IS NOT NULL AND l.createdAt >= ? ORDER BY l.createdAt DESC LIMIT 5",
                             [$sid, $date, $time, $bed, date('Y-m-d H:i:s', strtotime(Time::nowJstDateTime()) - 3600)]) as $cand) {
-                            if ($cand['rName'] !== null && PublicApi::surnameCell((string)$cand['before'], $cand['rName']) === $text) {
+                            $snapCard = (string)(json_decode((string)$cand['snap'], true)['cardNo'] ?? '');
+                            if (Pii::cellLabel($sid, (string)$cand['before'], $snapCard !== '' ? $snapCard : $cand['rCardNo']) === $text) {
                                 $lg = $cand; $text = (string)$cand['before'];
                                 Db::exec('UPDATE cell SET text = ? WHERE storeId = ? AND date = ? AND time = ? AND bed = ?', [$text, $sid, $date, $time, $bed]);
                                 Db::exec("UPDATE cell_log SET `after` = ? WHERE storeId = ? AND date = ? AND time = ? AND bed = ? AND `before` = '' AND byCode = ? ORDER BY createdAt DESC LIMIT 1", [$text, $sid, $date, $time, $bed, $by]);
@@ -254,7 +260,10 @@ function adm_cells_put(): never
     });
     // 戻したセルのメニュー・来院チェックを新患継続率の行にも反映する
     foreach ($back as $x) Karte::reflectCell(Auth::context()['store'], $date, $x['time'], $x['bed']);
-    Http::json(['ok' => true, 'conflicts' => $conflicts, 'restored' => $back]);
+    // 保存したセルの画面の文字（「カルテNo 姓」）と、同じお名前のセル（重複のお知らせ用）
+    $savedKeys = [];
+    foreach ($cells as $c) if (is_array($c) && trim((string)($c['text'] ?? '')) !== '') $savedKeys[] = (int)($c['time'] ?? 0) . ':' . (int)($c['bed'] ?? 0);
+    Http::json(['ok' => true, 'conflicts' => $conflicts, 'restored' => $back, 'saved' => DayData::labelsFor((string)$sid, $date, array_values(array_unique($savedKeys)))]);
 }
 
 /** 予約表のセルのメニュー（{ date, time, bed, menus: ["矯正", ...] }）。氏名の入ったセルだけ */
@@ -508,7 +517,7 @@ function adm_move_post(): never
     $expect = trim((string)($b['expectText'] ?? ''));
     // WEB予約のセルは画面に姓だけを出しているので、姓だけの文字とも比べる
     $expOk = $expect === '' || trim((string)$cell['text']) === $expect
-        || (!empty($cell['reservationId']) && PublicApi::surnameCell(trim((string)$cell['text']), (string)(Db::one('SELECT name FROM reservation WHERE id = ?', [$cell['reservationId']])['name'] ?? '')) === $expect);
+        || Pii::cellLabel($sid, (string)$cell['text'], (string)($cell['cardNo'] ?? '') !== '' ? (string)$cell['cardNo'] : (!empty($cell['reservationId']) ? (Db::one('SELECT cardNo FROM reservation WHERE id = ?', [$cell['reservationId']])['cardNo'] ?? null) : null)) === $expect;
     if (!$expOk) Http::error('動かした先の予約が、ほかの端末で別の内容に変わっているため元に戻せません。予約表を確かめてください', 409);
 
     // 移動先の時間が、その日の予約表にあるか（管理側だけの枠も可）
@@ -1505,18 +1514,27 @@ function adm_patients_lookup(): never
     $ctx = Auth::context();
     $no = patient_no(Http::query('no', ''));
     if ($no === '') Http::json(['name' => null]);
-    $sid = $ctx['store']['id'];
+    $sid = (string)$ctx['store']['id'];
+    // 予約表に入れるお名前は「カルテNo 姓」（フルネームは画面に出さない。保存するときにサーバーでフルネームに戻す）
+    $full = adm_card_name($sid, $no);
+    Http::json(['no' => $no, 'name' => $full !== null ? Pii::label($sid, $full, $no) : null]);
+}
+
+/** カルテNo → フルネーム（患者一覧。無ければ新患継続率に入れたカルテNo から）。見つからなければ null */
+function adm_card_name(string $sid, string $no): ?string
+{
+    if ($no === '') return null;
     $r = Db::one('SELECT name FROM patient_card WHERE storeId = ? AND cardNo = ?', [$sid, $no]);
-    if ($r) Http::json(['no' => $no, 'name' => $r['name'], 'from' => 'patients']);
+    if ($r) return (string)$r['name'];
     // 患者一覧に無ければ、新患継続率に入れたカルテNo から（いちばん新しい行。名字の長さが分かれば「名字 名前」にする）
     foreach (Db::all("SELECT karteNo, name, surnameLen FROM karte WHERE storeId = ? AND karteNo <> '' AND name <> '' ORDER BY date DESC, srcTime DESC LIMIT 5000", [$sid]) as $k) {
         if (patient_no((string)$k['karteNo']) !== $no) continue;
         $name = (string)$k['name'];
         $len = (int)($k['surnameLen'] ?? 0);
         if ($len > 0 && $len < mb_strlen($name) && !preg_match('/[\s　]/u', $name)) $name = mb_substr($name, 0, $len) . ' ' . mb_substr($name, $len);
-        Http::json(['no' => $no, 'name' => $name, 'from' => 'karte']);
+        return $name;
     }
-    Http::json(['no' => $no, 'name' => null]);
+    return null;
 }
 
 // ---------- 特別な営業日（プレオープン・イベントなど） ----------
