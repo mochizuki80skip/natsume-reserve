@@ -769,18 +769,19 @@ function adm_history_rows(string $sid, array $f, int $take): array
     $params = $op ? [$sid, $f['from'] . ' 00:00:00', Time::addDays($f['to'], 1) . ' 00:00:00'] : [$sid, $f['from'], $f['to']];
     if ($f['q'] !== '') { $sql .= ' AND (`before` LIKE ? OR `after` LIKE ?)'; $params[] = '%' . $f['q'] . '%'; $params[] = '%' . $f['q'] . '%'; }
     $rows = Db::all($sql . " ORDER BY createdAt DESC LIMIT $take", $params);
-    $sql = 'SELECT createdAt, kind, date, time, bed, name, status FROM reservation WHERE storeId = ? AND ' . ($op ? 'createdAt >= ? AND createdAt < ?' : 'date BETWEEN ? AND ?');
+    $sql = 'SELECT createdAt, kind, date, time, bed, name, cardNo, resNo, status FROM reservation WHERE storeId = ? AND ' . ($op ? 'createdAt >= ? AND createdAt < ?' : 'date BETWEEN ? AND ?');
     $params = $op ? [$sid, $f['from'] . ' 00:00:00', Time::addDays($f['to'], 1) . ' 00:00:00'] : [$sid, $f['from'], $f['to']];
     if ($f['q'] !== '') { $sql .= ' AND name LIKE ?'; $params[] = '%' . $f['q'] . '%'; }
     foreach (Db::all(str_replace('SELECT createdAt, kind,', 'SELECT id, storeId, cancelledAt, cancelledBy, cancelNote, createdAt, kind,', $sql) . " ORDER BY createdAt DESC LIMIT $take", $params) as $r) {
-        $rows[] = ['createdAt' => $r['createdAt'], 'byCode' => 'WEB', 'kind' => 'WEB', 'date' => $r['date'], 'time' => $r['time'], 'bed' => $r['bed'], 'before' => '', 'after' => $r['name'],
+        $rows[] = ['createdAt' => $r['createdAt'], 'byCode' => 'WEB', 'kind' => 'WEB', 'date' => $r['date'], 'time' => $r['time'], 'bed' => $r['bed'], 'before' => '', 'after' => Pii::label($sid, (string)$r['name'], $r['cardNo'], $r['resNo']),
             'note' => (ADM_KIND_JA[$r['kind']] ?? $r['kind']) . ($r['status'] === 'CANCELLED' ? '・今は取消（' . adm_cancel_reason($r) . '）' : '')];
     }
     usort($rows, fn($a, $b) => strcmp((string)$b['createdAt'], (string)$a['createdAt']));
     return array_map(fn($r) => [
         'createdAt' => $r['createdAt'], 'createdAtText' => Time::formatDateTimeShort($r['createdAt']), 'who' => adm_who((string)$r['byCode']),
         'kind' => $r['kind'], 'kindText' => ADM_HIST_JA[$r['kind']] ?? $r['kind'], 'date' => $r['date'], 'time' => (int)$r['time'], 'bed' => (int)$r['bed'],
-        'before' => $r['before'], 'after' => $r['after'], 'note' => $r['note'],
+        // お名前は「カルテNo 姓」（フルネームは出さない）
+        'before' => $r['byCode'] === 'WEB' ? $r['before'] : Pii::cellLabel($sid, (string)$r['before']), 'after' => $r['byCode'] === 'WEB' ? $r['after'] : Pii::cellLabel($sid, (string)$r['after']), 'note' => $r['note'],
     ], array_slice($rows, 0, $take));
 }
 
@@ -796,14 +797,14 @@ function adm_cancel_reason(array $r): string
     $key = Karte::personKey((string)$r['name']);
     foreach (Db::all("SELECT `before`, `after`, byCode, createdAt FROM cell_log WHERE storeId = ? AND date = ? AND time = ? AND bed = ? AND `before` <> '' ORDER BY createdAt DESC", [$r['storeId'], $r['date'], (int)$r['time'], (int)$r['bed']]) as $l) {
         if ($key === '' || Karte::personKey((string)$l['before']) !== $key) continue;
-        $what = $l['after'] === '' ? '予約表でセルを消した' : (Karte::isSamePerson((string)$l['before'], (string)$l['after']) ? '予約表で氏名に書き足し（「' . $l['after'] . '」）。様・回数・カルテNoの書き足しで取消になる不具合（11/24 の更新で直しました）' : '予約表で別の名前に書き換えた');
+        $what = $l['after'] === '' ? '予約表でセルを消した' : (Karte::isSamePerson((string)$l['before'], (string)$l['after']) ? '予約表で氏名に書き足し（「' . Pii::cellLabel((string)$r['storeId'], (string)$l['after']) . '」）。様・回数・カルテNoの書き足しで取消になる不具合（11/24 の更新で直しました）' : '予約表で別の名前に書き換えた');
         return Time::formatDateTimeShort($l['createdAt']) . '　' . adm_who((string)$l['byCode']) . '　' . $what;
     }
     $cutoff = Time::addDays(Time::nowJst()['date'], -Settings::global()['retentionDays']);
     if ($r['date'] < $cutoff) return '予約表の保存期間を過ぎているため、理由を調べられません';
     $c = Db::one('SELECT text, reservationId FROM cell WHERE storeId = ? AND date = ? AND time = ? AND bed = ?', [$r['storeId'], $r['date'], (int)$r['time'], (int)$r['bed']]);
     $t = trim((string)($c['text'] ?? ''));
-    if ($t !== '' && Karte::personKey($t) === $key) return '予約表には同じ方の名前（「' . $t . '」）が残っています。様・回数・カルテNoを書き足したときの不具合で取消になったものと考えられます（記録を始める前のため、操作したアカウントは分かりません）';
+    if ($t !== '' && Karte::personKey($t) === $key) return '予約表には同じ方の名前（「' . Pii::cellLabel((string)$r['storeId'], $t) . '」）が残っています。様・回数・カルテNoを書き足したときの不具合で取消になったものと考えられます（記録を始める前のため、操作したアカウントは分かりません）';
     if ($t !== '') return '予約表のこの枠は、今は別の名前になっています（書き換え・入れ替え。記録を始める前のため、操作したアカウントは分かりません）';
     return '予約表から消されています（予約・来院ログの「取消」か、記録を始める前の操作のため、操作したアカウントは分かりません）';
 }
@@ -815,14 +816,16 @@ function adm_reservations_get(): never
     $f = adm_log_filter();
     $rows = adm_log_rows($ctx['store'], $f, 500);
     if ($f['tab'] === 'history') Http::json(['filter' => $f, 'rows' => $rows]);
-    $out = array_map(function ($r) use ($f) {
+    $sid = (string)$ctx['store']['id'];
+    $out = array_map(function ($r) use ($f, $sid) {
         $r['time'] = (int)$r['time'];
         $r['bed'] = (int)$r['bed'];
         $r['createdAtText'] = Time::formatDateTimeShort($r['createdAt']);
-        if ($f['tab'] === 'cancel') $r['who'] = adm_who((string)$r['byCode']);
+        if ($f['tab'] === 'cancel') { $r['who'] = adm_who((string)$r['byCode']); $r['name'] = Pii::cellLabel($sid, (string)$r['name']); }
         if ($f['tab'] === 'web') {
             // 電話番号は下 4 桁だけ（全部は「表示」を押したときに。表示したことは記録する）
             $r['phoneText'] = Text::maskPhone($r['phone']);
+            $r['name'] = Pii::label($sid, (string)$r['name'], $r['cardNo'], $r['resNo'] ?? null); // お名前は「カルテNo 姓」
             $r['hasPhone'] = trim((string)$r['phone']) !== '';
             unset($r['phone']);
             $c = Campaign::forStore($r['campaign'] ?? null);
@@ -1589,7 +1592,13 @@ function adm_find_get(): never
     $to = Time::addDays($today, 366);
     $names = [];
     $cardNos = [];
-    if (preg_match('/^\d{1,12}[a-z]?$/i', $q)) {
+    $resNos = [];
+    if (preg_match('/^w-?(\d{4,5})$/i', $q, $wm)) {
+        // 予約番号（W-4821）。その予約のお名前で予約表も探す（画面には「カルテNo 姓」で返す）
+        $resNos = [$wm[1]];
+        foreach (Db::all('SELECT name FROM reservation WHERE storeId = ? AND resNo = ?', [$sid, $wm[1]]) as $r) $names[] = (string)$r['name'];
+        $names = array_values(array_unique($names));
+    } elseif (preg_match('/^\d{1,12}[a-z]?$/i', $q)) {
         // 診察券番号 → 氏名（頭の 0 は付けても付けなくても同じ）
         $no = (string)(int)preg_replace('/[a-z]$/i', '', $q);
         foreach (Db::all('SELECT cardNo, name FROM patient_card WHERE storeId = ?', [$sid]) as $p) {
@@ -1607,11 +1616,11 @@ function adm_find_get(): never
     if ($names) {
         $conds = implode(' OR ', array_fill(0, count($names), "REPLACE(REPLACE(c.text, ' ', ''), '　', '') LIKE ?"));
         $params = array_merge([$sid, $from, $to], array_map(fn($n) => '%' . $flat($n) . '%', $names));
-        foreach (Db::all("SELECT c.date, c.time, c.bed, c.text, c.phone, c.visited, r.id AS rId, r.phone AS rPhone FROM cell c LEFT JOIN reservation r ON r.id = c.reservationId
+        foreach (Db::all("SELECT c.date, c.time, c.bed, c.text, c.phone, c.visited, c.cardNo, r.id AS rId, r.phone AS rPhone, r.cardNo AS rCardNo, r.resNo AS rNo FROM cell c LEFT JOIN reservation r ON r.id = c.reservationId
             WHERE c.storeId = ? AND c.date BETWEEN ? AND ? AND c.bed > 0 AND ($conds) ORDER BY c.date ASC, c.time ASC LIMIT 200", $params) as $c) {
             if (Text::isContinuationText((string)$c['text']) || !Availability::isPatientText($c['text'])) continue;
             if ($c['rId']) $seenRes[$c['rId']] = true;
-            $rows[] = ['date' => $c['date'], 'time' => (int)$c['time'], 'bed' => (int)$c['bed'], 'text' => $c['text'], 'source' => $c['rId'] ? 'WEB' : ($c['phone'] ? 'PHONE' : 'GRID'),
+            $rows[] = ['date' => $c['date'], 'time' => (int)$c['time'], 'bed' => (int)$c['bed'], 'text' => Pii::cellLabel($sid, (string)$c['text'], $c['cardNo'] ?: $c['rCardNo'], $c['rNo']), 'source' => $c['rId'] ? 'WEB' : ($c['phone'] ? 'PHONE' : 'GRID'),
                 'phone' => Text::maskPhone($c['rPhone'] ?? $c['phone'] ?? ''), 'resId' => $c['rId'] ?: null, 'status' => 'BOOKED', 'visited' => (bool)$c['visited']];
         }
     }
@@ -1620,15 +1629,17 @@ function adm_find_get(): never
     $wp = [$sid, $from, $to];
     foreach ($names as $n) { $wc[] = "REPLACE(REPLACE(name, ' ', ''), '　', '') LIKE ?"; $wp[] = '%' . $flat($n) . '%'; }
     foreach ($cardNos as $cn) { $wc[] = 'cardNo = ?'; $wp[] = $cn; }
+    foreach ($resNos as $rn) { $wc[] = 'resNo = ?'; $wp[] = $rn; }
     if ($wc) {
-        foreach (Db::all('SELECT id, date, time, bed, name, kind, phone, status FROM reservation WHERE storeId = ? AND date BETWEEN ? AND ? AND (' . implode(' OR ', $wc) . ') ORDER BY date ASC, time ASC LIMIT 200', $wp) as $r) {
+        foreach (Db::all('SELECT id, date, time, bed, name, kind, phone, status, cardNo, resNo FROM reservation WHERE storeId = ? AND date BETWEEN ? AND ? AND (' . implode(' OR ', $wc) . ') ORDER BY date ASC, time ASC LIMIT 200', $wp) as $r) {
             if (isset($seenRes[$r['id']])) continue;
-            $rows[] = ['date' => $r['date'], 'time' => (int)$r['time'], 'bed' => (int)$r['bed'], 'text' => PublicApi::cellName($r['kind'], $r['name']), 'source' => 'WEB',
+            $rows[] = ['date' => $r['date'], 'time' => (int)$r['time'], 'bed' => (int)$r['bed'], 'text' => PublicApi::cellName($r['kind'], Pii::label($sid, (string)$r['name'], $r['cardNo'], $r['resNo'])), 'source' => 'WEB',
                 'phone' => Text::maskPhone($r['phone']), 'resId' => $r['id'], 'status' => $r['status'] === 'CANCELLED' ? 'CANCELLED' : 'MISSING', 'visited' => false];
         }
     }
     usort($rows, fn($a, $b) => [$a['date'], $a['time']] <=> [$b['date'], $b['time']]);
-    Http::json(['rows' => $rows, 'names' => $names, 'today' => $today]);
+    // 診察券番号から分かったお名前も「カルテNo 姓」で返す
+    Http::json(['rows' => $rows, 'names' => array_map(fn($n) => Pii::label($sid, $n, $cardNos[1] ?? null), $names), 'today' => $today]);
 }
 
 

@@ -6,7 +6,7 @@ const CHURN_TEXT = ['cardNo' => 20, 'name' => 40, 'kind' => 10, 'visits' => 10, 
 
 function churn_row(array $r): array
 {
-    return ['id' => $r['id'], 'churnDate' => $r['churnDate'], 'lastVisit' => $r['lastVisit'], 'cardNo' => $r['cardNo'], 'name' => $r['name'], 'sex' => $r['sex'], 'age' => $r['age'] === null ? null : (int)$r['age'],
+    return ['id' => $r['id'], 'churnDate' => $r['churnDate'], 'lastVisit' => $r['lastVisit'], 'cardNo' => $r['cardNo'], 'name' => Pii::label((string)$r['storeId'], (string)$r['name'], $r['cardNo']) /* 「カルテNo 姓」 */, 'sex' => $r['sex'], 'age' => $r['age'] === null ? null : (int)$r['age'],
         'kind' => $r['kind'], 'visits' => $r['visits'], 'staff' => $r['staff'], 'symptom' => $r['symptom'], 'treatment' => $r['treatment'], 'manage' => $r['manage'], 'reason' => $r['reason'],
         'source' => $r['source'], 'edited' => (bool)$r['edited'], 'dismissed' => (bool)($r['dismissed'] ?? 0), 'bookedDate' => $r['bookedDate'] ?? null];
 }
@@ -77,10 +77,12 @@ function churn_patch(): never
     $ctx = Auth::context();
     Http::requireJson();
     $b = Http::body();
-    $row = Db::one('SELECT id FROM churn WHERE id = ? AND storeId = ?', [(string)($b['id'] ?? ''), $ctx['store']['id']]);
+    $row = Db::one('SELECT id, storeId, name, cardNo FROM churn WHERE id = ? AND storeId = ?', [(string)($b['id'] ?? ''), $ctx['store']['id']]);
     if (!$row) Http::error('not found', 404);
     $auto = false;
     $p = is_array($b['patch'] ?? null) ? $b['patch'] : [];
+    // 画面のお名前は「カルテNo 姓」。そのまま送られてきたら変えない（フルネームを短い形で上書きしない）
+    if (array_key_exists('name', $p) && trim((string)$p['name']) === Pii::label((string)$row['storeId'], (string)$row['name'], $row['cardNo'])) unset($p['name']);
     // 「離反ではない（まだ通院中など）」：数えずに下へ。自動の行も、作り直しで消えないように「直した行」にする
     if (array_key_exists('dismissed', $p)) {
         Db::exec('UPDATE churn SET dismissed = ?, edited = 1 WHERE id = ?', [!empty($p['dismissed']) ? 1 : 0, $row['id']]);
@@ -120,6 +122,8 @@ function churn_lookup(): never
     $ctx = Auth::context();
     $r = Churn::lookup($ctx['store'], (string)Http::query('q', ''));
     if (isset($r['error'])) Http::error($r['error'], 400);
+    foreach ($r['rows'] as &$h) if (isset($h['text'])) $h['text'] = Pii::cellLabel((string)$ctx['store']['id'], (string)$h['text'], ($h['cardNo'] ?? '') !== '' ? (string)$h['cardNo'] : null);
+    unset($h);
     Http::json($r);
 }
 

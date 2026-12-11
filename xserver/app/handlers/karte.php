@@ -328,6 +328,7 @@ function accidents_rows(string $ym): array
         $r['visitDates'] = $hist[$r['id']]['dates'] ?? [];
         $r['monthly'] = $hist[$r['id']]['monthly'] ?? [];
         $r['canEdit'] = Auth::canEditAccident($s, $stores[$r['storeId']]);
+        $r['name'] = Pii::label((string)$r['storeId'], (string)$r['name'], (string)$r['karteNo']); // 「カルテNo 姓」
         unset($r['storeId'], $r['karteNo0']);
     }
     unset($r);

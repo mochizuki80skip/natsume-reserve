@@ -94,7 +94,7 @@ function ae_rows(array $s): array
         $st = $stores[$r['storeId']];
         $rows[] = [
             'id' => $r['id'], 'store' => $st['code'], 'storeName' => $st['name'], 'area' => $areaOf[$st['code']] ?? '',
-            'submittedAt' => substr((string)$r['submittedAt'], 0, 16), 'patientName' => $r['patientName'], 'sex' => $r['sex'], 'age' => $r['age'], 'job' => $r['job'],
+            'submittedAt' => substr((string)$r['submittedAt'], 0, 16), 'patientName' => Pii::label((string)$r['storeId'], (string)$r['patientName'], $r['karteId'] ? (string)(Db::one('SELECT karteNo FROM karte WHERE id = ?', [$r['karteId']])['karteNo'] ?? '') : null), 'sex' => $r['sex'], 'age' => $r['age'], 'job' => $r['job'],
             'accidentDate' => $r['accidentDate'], 'place' => $r['place'], 'mechanism' => (string)$r['mechanism'], 'fault' => $r['fault'], 'parts' => $r['parts'], 'period' => $r['period'],
             'months' => json_decode((string)$r['months'], true) ?: [], 'photo' => $r['photo'], 'survey' => $r['survey'], 'note' => (string)$r['note'],
             'canDelete' => Auth::canEditStore($s, $st),

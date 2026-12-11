@@ -30,7 +30,7 @@ export default function FindDialog({ onClose }: { onClose: () => void }) {
           <button type="button" onClick={onClose} aria-label="閉じる" className="ml-auto text-slate-500">✕</button>
         </div>
         <form onSubmit={search} className="mt-2 flex gap-2">
-          <input value={q} onChange={(e) => setQ(e.target.value)} autoFocus placeholder="氏名（一部でも可）または診察券番号" aria-label="氏名または診察券番号" className="min-w-0 flex-1 rounded border px-2 py-1.5" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} autoFocus placeholder="カルテNo・予約番号（W-1234）・氏名" aria-label="氏名または診察券番号" className="min-w-0 flex-1 rounded border px-2 py-1.5" />
           <button type="submit" disabled={busy} className="rounded bg-brand px-4 py-1.5 font-bold text-white disabled:opacity-50">{busy ? '探しています…' : '探す'}</button>
         </form>
         <p className="mt-1 text-xs text-slate-500">この店舗の 30 日前〜1 年先の予約を探します（WEB 予約・電話予約・予約表に入れた名前）。診察券番号は、店舗設定で取り込んだ患者一覧で氏名に直して探します。</p>
