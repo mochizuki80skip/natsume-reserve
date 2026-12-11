@@ -40,9 +40,12 @@ function karte_patch(): never
     $ctx = Auth::context();
     Http::requireJson();
     $b = Http::body();
-    $row = Db::one('SELECT id FROM karte WHERE id = ? AND storeId = ?', [(string)($b['id'] ?? ''), $ctx['store']['id']]);
+    $row = Db::one('SELECT id, storeId, name, karteNo FROM karte WHERE id = ? AND storeId = ?', [(string)($b['id'] ?? ''), $ctx['store']['id']]);
     if (!$row) Http::error('not found', 404);
-    $set = Karte::cleanPatch(is_array($b['patch'] ?? null) ? $b['patch'] : []);
+    $patch = is_array($b['patch'] ?? null) ? $b['patch'] : [];
+    // 画面のお名前は「カルテNo 姓」。そのまま送られてきたら変えない（フルネームを短い形で上書きしない）
+    if (array_key_exists('name', $patch) && trim((string)$patch['name']) === Pii::label((string)$row['storeId'], (string)$row['name'], (string)$row['karteNo'])) unset($patch['name']);
+    $set = Karte::cleanPatch($patch);
     // 空白なしで入れた氏名は、患者一覧から名字の文字数を探す
     if (array_key_exists('surnameLen', $set) && $set['surnameLen'] === null) $set['surnameLen'] = Karte::surnameLenFromCards($ctx['store']['id'], (string)$set['name']);
     if ($set) {
@@ -409,7 +412,7 @@ function accidents_two_months(): never
         foreach ($v as $x) if (!empty($x['d']) && $x['d'] > $last) $last = $x['d'];
         $rows[] = [
             'id' => $k['id'], 'store' => $st['code'], 'storeName' => $st['name'], 'area' => $areaOf[$st['code']] ?? '',
-            'date' => $k['date'], 'kind' => $k['kind'], 'karteNo' => (string)$k['karteNo'], 'name' => (string)$k['name'],
+            'date' => $k['date'], 'kind' => $k['kind'], 'karteNo' => (string)$k['karteNo'], 'name' => Pii::label((string)$k['storeId'], (string)$k['name'], (string)$k['karteNo']) /* 「カルテNo 姓」 */,
             'trig' => (string)$k['trig'], 'trigDetail' => (string)$k['trigDetail'], 'staff' => (string)$k['staff'],
             'lastVisit' => $last, 'status' => (string)$k['accidentStatus'], 'canEdit' => Auth::canEditAccident($s, $st),
         ];

@@ -466,7 +466,8 @@ final class Karte
         for ($i = 0; $i < self::VISITS; $i++) $visits[] = ['d' => (string)($v[$i]['d'] ?? ''), 's' => (string)($v[$i]['s'] ?? ''), 't' => (string)($v[$i]['t'] ?? '')];
         return [
             'id' => $r['id'], 'date' => $r['date'], 'auto' => (bool)$r['auto'], 'karteNo' => $r['karteNo'], 'kind' => $r['kind'],
-            'trig' => $r['trig'], 'trigDetail' => $r['trigDetail'], 'name' => $r['name'], 'surnameLen' => isset($r['surnameLen']) ? (int)$r['surnameLen'] : null, 'nameOk' => (bool)($r['nameOk'] ?? 0), 'age' => $r['age'] === null ? null : (int)$r['age'], 'sex' => $r['sex'],
+            // お名前は「カルテNo 姓」（フルネームは出さない。依頼者の決定 2026-12）。フルネームの確かめ（名字だけ・ひらがなだけの注意）は画面では行わない
+            'trig' => $r['trig'], 'trigDetail' => $r['trigDetail'], 'name' => isset($r['storeId']) ? Pii::label((string)$r['storeId'], (string)$r['name'], (string)$r['karteNo']) : Text::surname((string)$r['name']), 'surnameLen' => isset($r['surnameLen']) ? (int)$r['surnameLen'] : null, 'nameOk' => true, 'age' => $r['age'] === null ? null : (int)$r['age'], 'sex' => $r['sex'],
             'symptomCat' => $r['symptomCat'], 'symptom' => $r['symptom'], 'staff' => $r['staff'], 'treatment' => $r['treatment'], 'visits' => $visits,
             'stopped' => (bool)($r['stopped'] ?? 0), 'transferred' => (bool)($r['transferred'] ?? 0), 'survey' => (bool)($r['survey'] ?? 0),
             'accidentDate' => $r['accidentDate'] ?? null, 'accidentNote' => (string)($r['accidentNote'] ?? ''),
