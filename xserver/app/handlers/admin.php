@@ -597,8 +597,11 @@ function adm_move_post(): never
                 Db::exec("DELETE FROM cancel_log WHERE id = ? AND storeId = ? AND kind = 'CHANGE'", [$revertLogId, $sid]);
                 return ['date' => $toDate, 'time' => $toTime, 'bed' => $toBed, 'slots' => $need, 'logId' => null];
             }
+            // 同じ時間のままベッドだけを動かしたとき（解放ベッドの外へ移して枠を空けるなど、店舗の都合）は、予約変更に数えない
+            //（依頼者の決定 2026-12-12。予約表の変更の履歴には「予約変更（移動）」で残る）
+            if ($toDate === $date && $toTime === (int)$cell['time']) return ['date' => $toDate, 'time' => $toTime, 'bed' => $toBed, 'slots' => $need, 'logId' => null];
             // キャンセル・変更名簿に「予約変更」として残す（元の日の名簿に出る。予約表には戻せない）。
-            // 同じ日の中で動かしたとき（時間・ベッドの変更）は名簿には出さず（listed = 0）、予約変更の人数にだけ数える
+            // 同じ日の中で時間を変えたときは名簿には出さず（listed = 0）、予約変更の人数にだけ数える
             $logId = Db::newId();
             Db::exec('INSERT INTO cancel_log (id, storeId, date, time, bed, name, contText, kind, source, reservationId, byCode, memo, nextDate, nextTime, createdAt, listed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
                 $logId, $sid, $date, (int)$cell['time'], (int)$cell['bed'], $cell['text'], $cont['text'] ?? null, 'CHANGE', $cell['reservationId'] ? 'WEB' : 'MANUAL', $cell['reservationId'], $ctx['session']['code'], $memo !== '' ? $memo : null, $toDate, $toTime, Time::nowJstDateTime(), $toDate === $date ? 0 : 1,

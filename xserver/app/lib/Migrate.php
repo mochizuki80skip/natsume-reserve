@@ -35,7 +35,7 @@ final class Migrate
   KEY `idx_ticket_created` (`createdAt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
 
-    private const VERSION = 82;
+    private const VERSION = 84;
     /** バックアップの設定と、最後の結果（global_setting） */
     public const BACKUP_COLS = [
         'backupEmail' => "VARCHAR(200) NOT NULL DEFAULT ''",
@@ -610,12 +610,13 @@ SQL);
                 foreach (self::BACKUP_COLS as $col => $def) {
                     if (!self::hasColumn($pdo, 'global_setting', $col)) $pdo->exec("ALTER TABLE `global_setting` ADD COLUMN `$col` $def");
                 }
+            }
             if ($ver < 81) {
                 // 新自・新三の通知（LINE・メール）に出す患者様は「カルテNo だけ」（依頼者の決定 2026-12-11。フルネームは出さない）
                 if (self::hasColumn($pdo, 'global_setting', 'notifyName')) $pdo->exec("UPDATE `global_setting` SET `notifyName` = 'karte'");
             }
-            if ($ver < 82) {
-                // 今までに全角で入れたカルテNo・診察券番号を半角に（「１２３４」→「1234」）
+            if ($ver < 84) {
+                // 今までに全角で入れたカルテNo（v82。11-12 の更新では手順の並びの誤りで動かなかったため、v84 でもう一度。何度動いても同じ）・診察券番号を半角に（「１２３４」→「1234」）
                 foreach ([['karte', 'karteNo'], ['churn', 'cardNo'], ['reservation', 'cardNo'], ['jibai_claim', 'patientNo'], ['cell', 'cardNo'], ['follow', 'cardNo'], ['visit_archive', 'cardNo']] as [$t, $c]) {
                     if (!self::hasTable($pdo, $t) || !self::hasColumn($pdo, $t, $c)) continue;
                     $rows = $pdo->query("SELECT DISTINCT `$c` AS v FROM `$t` WHERE `$c` IS NOT NULL AND `$c` <> '' AND `$c` REGEXP '[^ -~]'")->fetchAll(PDO::FETCH_COLUMN);
@@ -623,6 +624,9 @@ SQL);
                     foreach ($rows as $v) { $h = Text::halfNo((string)$v); if ($h !== $v) $up->execute([$h, $v]); }
                 }
             }
+            if ($ver < 84) {
+                // 同じ時間のままベッドだけを動かした記録は、予約変更に数えない（今までに数えてしまった分を外す）
+                if (self::hasTable($pdo, 'cancel_log')) $pdo->exec("DELETE FROM `cancel_log` WHERE kind = 'CHANGE' AND listed = 0 AND nextDate = date AND nextTime = time");
             }
             $st = $pdo->prepare("REPLACE INTO app_meta (k, v) VALUES ('schema', ?)");
             $st->execute([self::VERSION]);
