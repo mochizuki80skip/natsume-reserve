@@ -74,7 +74,7 @@ ok('予約ログの時間も変わる', JSON.stringify(log).includes('"time":570
 // 5) Ctrl+Z でも戻せる
 await input(900, 5).click(); await p.keyboard.press('Control+z'); await p.waitForTimeout(1200);
 d = await day();
-ok('Ctrl+Z で WEB予約が元の時間へ', textAt(d, 660, webBed).includes('ウェブ 三子') && textAt(d, 570, 3) === '');
+ok('Ctrl+Z で WEB予約が元の時間へ', textAt(d, 660, webBed) === 'ウェブ（初診）' && !!d.cells.find((x) => x.time === 660 && x.bed === webBed)?.web && textAt(d, 570, 3) === '', JSON.stringify([textAt(d, 660, webBed), textAt(d, 570, 3), d.cells.filter((x) => x.web).map((x) => [x.time, x.bed, x.text])]));
 
 // 6) 枠（施術者の人数）がいっぱいの時間には動かさない
 const capAm = d.capacity.am;

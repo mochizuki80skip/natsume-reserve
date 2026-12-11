@@ -12,7 +12,7 @@ final class DayData
         $members = array_values(array_filter($allMembers, fn($m) => Settings::inPeriod($m, $date))); // 入社前・異動後の人は出さない
         $helpIn = Db::one('SELECT status, name FROM help_in WHERE storeId = ? AND date = ?', [$sid, $date]);
         $shifts = Db::all('SELECT staffId, status FROM shift WHERE storeId = ? AND date = ?', [$sid, $date]);
-        $cells = Db::all('SELECT c.time, c.bed, c.text, c.visited, c.menus, c.staff, c.phone, r.id AS rId, r.resNo AS rNo, r.kind AS rKind, r.phone AS rPhone, r.cardNo AS rCardNo, r.campaign AS rCampaign, r.groupId AS rGroup
+        $cells = Db::all('SELECT c.time, c.bed, c.text, c.visited, c.menus, c.staff, c.phone, r.id AS rId, r.resNo AS rNo, r.name AS rName, r.kind AS rKind, r.phone AS rPhone, r.cardNo AS rCardNo, r.campaign AS rCampaign, r.groupId AS rGroup
             FROM cell c LEFT JOIN reservation r ON r.id = c.reservationId WHERE c.storeId = ? AND c.date = ? AND c.bed > 0', [$sid, $date]);
         // ご家族（お連れ様）と一緒の WEB 予約：同じグループのほかの方（キャンセルしていない予約）
         $groupIds = array_values(array_unique(array_filter(array_column($cells, 'rGroup'))));
@@ -88,7 +88,7 @@ final class DayData
             'colorStaff' => array_values(array_map(fn($m) => ['name' => $m['name'], 'color' => (string)$m['color']], array_filter($allTherapists, fn($m) => (int)$m['canFirst'] || (int)$m['canRevisit']))),
             'cells' => array_map(fn($c) => [
                 // WEB予約のセルは姓だけ（フルネームは予約表に出さない。予約番号で見分ける）
-                'time' => (int)$c['time'], 'bed' => (int)$c['bed'], 'text' => $c['rId'] ? PublicApi::surnameCell((string)$c['text']) : $c['text'], 'visited' => (bool)$c['visited'], 'menus' => self::menusOf((string)($c['menus'] ?? '')),
+                'time' => (int)$c['time'], 'bed' => (int)$c['bed'], 'text' => $c['rId'] ? PublicApi::surnameCell((string)$c['text'], $c['rName']) : $c['text'], 'visited' => (bool)$c['visited'], 'menus' => self::menusOf((string)($c['menus'] ?? '')),
                 'staff' => (string)($c['staff'] ?? ''), 'staffCheck' => isset($staffCheck[(int)$c['time'] . ':' . (int)$c['bed']]),
                 'phone' => ($c['phone'] ?? null) !== null ? Text::maskPhone($c['phone']) : null, // 電話で取った予約の電話番号（下 4 桁だけ。全部は「表示」で）
                 'web' => $c['rId'] ? ['id' => $c['rId'], 'no' => PublicApi::resNoText($c['rNo'] ?? null), 'same' => $sameOf($c), 'kind' => $c['rKind'], // 電話番号は予約表に出さない（全部は「予約・来院ログ」の「表示」で）
@@ -100,7 +100,7 @@ final class DayData
             'kindBlocks' => array_map(fn($b) => ['id' => $b['id'], 'start' => (int)$b['startTime'], 'end' => (int)$b['endTime'], 'label' => $b['label'], 'kinds' => (string)$b['kinds'], 'auto' => (bool)(int)$b['auto'], 'beds' => PublicApi::blockBeds((string)($b['beds'] ?? ''), Settings::allBeds($store))], $kindBlocks),
             'blocks' => array_map(fn($b) => ['id' => $b['id'], 'start' => (int)$b['startTime'], 'end' => (int)$b['endTime'], 'beds' => PublicApi::blockBeds((string)$b['beds'], Settings::allBeds($store)), 'label' => $b['label']], $blocks),
             'cancels' => array_map(fn($c) => [
-                'id' => $c['id'], 'time' => (int)$c['time'], 'bed' => (int)$c['bed'], 'name' => $c['source'] === 'WEB' ? PublicApi::surnameCell((string)$c['name']) : $c['name'], // WEB予約は姓だけ 'contText' => $c['contText'], 'kind' => $c['kind'],
+                'id' => $c['id'], 'time' => (int)$c['time'], 'bed' => (int)$c['bed'], 'name' => $c['source'] === 'WEB' ? PublicApi::surnameCell((string)$c['name']) : $c['name'] /* WEB予約は姓だけ */, 'contText' => $c['contText'], 'kind' => $c['kind'],
                 'source' => $c['source'], 'byCode' => $c['byCode'], 'memo' => $c['memo'], 'nextDate' => $c['nextDate'], 'nextTime' => isset($c['nextTime']) ? (int)$c['nextTime'] : null, 'createdAt' => Time::formatDateTimeShort($c['createdAt']),
             ], $cancels),
             'sameDayChanges' => $sameDayChanges,

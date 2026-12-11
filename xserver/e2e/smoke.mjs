@@ -164,7 +164,7 @@ await ap.goto(`${BASE}/admin/day/${date}`);
 await ap.waitForSelector('table');
 const inputs = ap.locator('#grid tbody input');
 const values = await inputs.evaluateAll((els) => els.map((e) => e.value));
-ok('予約表に「氏名（初診）」が入る', values.includes('テスト 太郎（初診）'));
+ok('予約表に「姓（初診）」が入る（WEB予約は姓だけ）', values.includes('テスト（初診）') && !values.includes('テスト 太郎（初診）'));
 ok('2枠目に「上記初診対応」が入る', values.includes('上記初診対応'));
 // スタッフ登録 → シフト（前休）→ 顧客に見える枠数が午前/午後で変わる
 await ap.goto(`${BASE}/admin/settings`);
@@ -304,12 +304,12 @@ await ap.screenshot({ path: 'e2e/out-admin-grid.png', fullPage: true });
   ok('通院中は診察券番号が必須', r2.ok !== true && /診察券/.test(r2.error ?? ''), JSON.stringify(r2));
   await ap.goto(`${BASE}/admin/day/${d3}`); await ap.waitForSelector('table');
   const vals = await ap.locator('#grid tbody input').evaluateAll((els) => els.map((e) => e.value));
-  ok('予約表に「再来花子（再）」と「上記再来対応」', vals.includes('再来花子（再）') && vals.includes('上記再来対応'));
+  ok('予約表に「再来（再）」と「上記再来対応」', vals.includes('再来（再）') && vals.includes('上記再来対応'));
   const ra = await ap.evaluate(async (d) => (await fetch(`/api/public/S001/reserve`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'ACCIDENT', date: d, time: 960, name: '事故次郎', phone: '09077776666' }) })).json(), d3);
   ok('交通事故（初自）の予約作成', ra.ok === true, JSON.stringify(ra));
   await ap.reload(); await ap.waitForSelector('table');
   const vals2 = await ap.locator('#grid tbody input').evaluateAll((els) => els.map((e) => e.value));
-  ok('予約表に「事故次郎（初自）」と「上記初診対応」', vals2.includes('事故次郎（初自）') && vals2.filter((v) => v === '上記初診対応').length >= 1);
+  ok('予約表に「事故（初自）」と「上記初診対応」', vals2.includes('事故（初自）') && vals2.filter((v) => v === '上記初診対応').length >= 1);
   const jibai = await ap.locator('[aria-label="自賠の人数"]').getAttribute('data-all');
   ok('（初自）は自賠の人数に入る', jibai.trim() === '1', jibai);
 }
@@ -338,7 +338,7 @@ await ap.screenshot({ path: 'e2e/out-admin-grid.png', fullPage: true });
   ok('名簿へ移すとセルが空く', (await rowOf('15:00').locator('input').nth(0).inputValue()) === '' && (await rowOf('15:15').locator('input').nth(0).inputValue()) === '');
   const listText = await ap.locator('h2:has-text("キャンセル・変更名簿")').locator('..').textContent();
   const memoVal = await ap.locator('input[placeholder="メモ"]').first().inputValue();
-  ok('キャンセル名簿に載る', /来院確認/.test(listText) && /事前連絡/.test(listText) && /WEB予約/.test(listText) && memoVal === '体調不良', memoVal);
+  ok('キャンセル名簿に載る（WEB予約は姓だけ）', /来院/.test(listText) && !/来院確認/.test(listText) && /事前連絡/.test(listText) && /WEB予約/.test(listText) && memoVal === '体調不良', memoVal);
   const nextVal = await ap.locator('h2:has-text("キャンセル・変更名簿") + div input[type="date"]').first().inputValue();
   ok('キャンセル名簿に次回予約日が載る', nextVal === '2026-10-01', nextVal);
   const statOf = async () => (await ap.locator('[aria-label="キャンセルの人数"]').textContent()).replace(/\s+/g, '');
@@ -356,7 +356,7 @@ await ap.screenshot({ path: 'e2e/out-admin-grid.png', fullPage: true });
   await ap.getByRole('button', { name: '予約表に戻す' }).first().click();
   await ap.waitForTimeout(800);
   await ap.reload(); await ap.waitForSelector('table');
-  ok('名簿から予約表に戻せる', (await rowOf('15:00').locator('input').nth(0).inputValue()) === '来院確認（初診）' && (await rowOf('15:15').locator('input').nth(0).inputValue()) === '上記初診対応');
+  ok('名簿から予約表に戻せる', (await rowOf('15:00').locator('input').nth(0).inputValue()) === '来院（初診）' && (await rowOf('15:15').locator('input').nth(0).inputValue()) === '上記初診対応');
 }
 
 // 顧客API に個人情報が含まれない

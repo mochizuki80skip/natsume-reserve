@@ -30,15 +30,15 @@ ok('WEB予約（11:00）', await web(660, 'ウェブ 二郎', '09011110002') ===
 await cell('10:00', 1).click(); await p.keyboard.type('電話 花子'); await p.keyboard.press('Enter');
 await p.waitForSelector('text=ほかの端末（WEB予約・別のパソコン）で先に入力されていたため', { timeout: 10000 });
 ok('上書きされずにお知らせ', true, (await p.locator('[role=alert]').first().textContent()).slice(0, 60));
-ok('セルは WEB予約の表示に戻る', (await cell('10:00', 1).inputValue()) === 'ウェブ 一郎（初診）');
+ok('セルは WEB予約の表示に戻る', (await cell('10:00', 1).inputValue()) === 'ウェブ（初診）'); // 予約表の WEB予約は姓だけ
 const day = await p.evaluate(async (d) => (await (await fetch(`/api/admin/day?date=${d}`)).json()).data.cells, D);
-ok('サーバーの WEB予約は残っている', day.some((c) => c.time === 600 && c.bed === 1 && c.text === 'ウェブ 一郎（初診）'));
+ok('サーバーの WEB予約は残っている', day.some((c) => c.time === 600 && c.bed === 1 && c.text === 'ウェブ（初診）' && c.web));
 
 // 30 秒以内に、お知らせと自動更新
 await p.waitForSelector('text=新しい WEB予約が入りました', { timeout: 40000 });
 const toast = await p.locator('[role=status]').allTextContents();
-ok('新しい WEB予約のお知らせ（2件）', toast.length === 2 && toast.some((t) => t.includes('ウェブ 二郎')), toast.join(' / '));
-await p.waitForFunction(() => [...document.querySelectorAll('#grid input')].some((i) => i.value === 'ウェブ 二郎（初診）'), null, { timeout: 40000 });
+ok('新しい WEB予約のお知らせ（2件）', toast.length === 2 && toast.some((t) => t.includes('ウェブ') && !t.includes('ウェブ 二郎')), toast.join(' / '));
+await p.waitForFunction(() => [...document.querySelectorAll('#grid input')].some((i) => i.value === 'ウェブ（初診）'), null, { timeout: 40000 });
 ok('予約表が自動で更新される（11:00 のWEB予約が出る）', true);
 await p.screenshot({ path: new URL('./out-live.png', import.meta.url).pathname });
 
@@ -47,7 +47,7 @@ await cell('11:00', 1).click(); await p.keyboard.press('End'); await p.keyboard.
 await p.waitForSelector('text=保存しました');
 await p.waitForTimeout(500);
 const day2 = await p.evaluate(async (d) => (await (await fetch(`/api/admin/day?date=${d}`)).json()).data.cells, D);
-ok('見えているWEB予約は直せる', day2.some((c) => c.time === 660 && c.bed === 1 && c.text === 'ウェブ 二郎（初診） 自賠'));
+ok('見えているWEB予約は直せる', day2.some((c) => c.time === 660 && c.bed === 1 && c.text === 'ウェブ（初診） 自賠' && c.web)); // 保存はフルネームのまま（WEB予約のつながりが残る）
 // 空いているセルへの入力も今までどおり
 await cell('10:00', 2).click(); await p.keyboard.type('電話 花子'); await p.keyboard.press('Enter');
 await p.waitForSelector('text=保存しました');

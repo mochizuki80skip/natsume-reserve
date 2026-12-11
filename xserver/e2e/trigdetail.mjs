@@ -65,7 +65,7 @@ for (let w = 0; w < 3 && slots.length < 2; w++) {
 }
 for (const [i, c] of [a, b].entries()) {
   const r = await api(s1, 'POST', '/api/public/S001/reserve', { kind: 'NEW', date: slots[i][0], time: slots[i][1], name: `見本 チラシ${i}`, phone: `0903131${5000 + i}`, c: c.code });
-  const cell = (await api(s1, 'GET', `/api/admin/day?date=${slots[i][0]}`))[1].data.cells.find((x) => x.text.includes(`チラシ${i}`));
+  const cell = (await api(s1, 'GET', `/api/admin/day?date=${slots[i][0]}`))[1].data.cells.find((x) => x.web?.id === r[1].id && !x.text.includes('対応'));
   await api(s1, 'PUT', '/api/admin/visit', { date: slots[i][0], time: cell.time, bed: cell.bed, visited: true });
   ok(`準備：予約 ${i + 1}`, r[0] === 200);
 }

@@ -26,7 +26,7 @@ await p.getByRole('button', { name: /^↶ 元に戻す（/ }).click(); await p.w
 ok('元に戻すは 1 回で入力前へ', (await p.locator('td[data-cell="555:1"] input').inputValue()) === '');
 const wb = await api('POST', '/api/public/S001/reserve', { kind: 'NEW', date: D, time: 600, name: 'ウェブ 予約様', phone: '090' + String(Date.now()).slice(-8) });
 d = await day();
-ok('WEB予約の「様」も外す', wb[0] === 200 && d.cells.some((c) => c.text.startsWith('ウェブ 予約') && !c.text.includes('様')), JSON.stringify(d.cells.map((c) => c.text)));
+ok('WEB予約の「様」も外す', wb[0] === 200 && d.cells.some((c) => c.web && c.text === 'ウェブ（初診）'), JSON.stringify(d.cells.map((c) => c.text)));
 
 // 2) 初回カルテの氏名の確認
 const names = ['佐藤（初診）', 'やまだ はなこ（初診）', 'ジョン スミス（初診）', '鈴木 一郎（初診）', '電話 太郎 090-1234-5678（初診）'];

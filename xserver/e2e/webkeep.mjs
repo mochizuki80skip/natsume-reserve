@@ -19,7 +19,7 @@ await p.goto(`${B}/admin/login/S001`); await p.fill('input[type=password]', 'pas
 const api = (m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
 sql('DELETE FROM rate_limit');
 const D = (() => { const d = new Date(); d.setDate(d.getDate() + 3); for (;;) { const s = d.toISOString().slice(0, 10); if ([1, 2, 3, 5].includes(d.getDay()) && !['2026-11-23', '2027-01-01'].includes(s)) return s; d.setDate(d.getDate() + 1); } })();
-const book = async (t, name, card) => { const r = await api('POST', '/api/public/S001/reserve', { kind: 'RETURN', cardNo: card, date: D, time: t, name, phone: '090' + String(Date.now()).slice(-8) }); return (await api('GET', `/api/admin/day?date=${D}`))[1].data.cells.find((c) => c.time === t && c.text.includes(name.split(' ')[1])); };
+const book = async (t, name, card) => { const r = await api('POST', '/api/public/S001/reserve', { kind: 'RETURN', cardNo: card, date: D, time: t, name, phone: '090' + String(Date.now()).slice(-8) }); return (await api('GET', `/api/admin/day?date=${D}`))[1].data.cells.find((c) => c.time === t && c.web && !c.text.includes('対応')); }; // 予約表の WEB予約は姓だけ
 const status = (name) => sql(`SELECT status FROM reservation WHERE name='${name}'`);
 
 // 1) 氏名に「様6」を足しても取消にしない（前は取消になり、履歴にも出なかった）

@@ -47,7 +47,7 @@ const s1 = await login('S001', 'password');
 let open;
 for (let w = 0; w < 3 && !open; w++) { const st = new Date(); st.setDate(st.getDate() + 1 + w * 7); const wk = (await api(s1, 'GET', `/api/public/S001/week?start=${st.toISOString().slice(0, 10)}&kind=NEW`))[1]; open = wk.days.flatMap((d) => d.slots.filter((x) => x.status === 'open').map((x) => [d.date, x.time]))[0]; }
 const rv = (await api(s1, 'POST', '/api/public/S001/reserve', { kind: 'NEW', date: open[0], time: open[1], name: '見本 内訳', phone: '09031313199', c: one.code }))[1];
-const cell = (await api(s1, 'GET', `/api/admin/day?date=${open[0]}`))[1].data.cells.find((c) => c.text.includes('内訳'));
+const cell = (await api(s1, 'GET', `/api/admin/day?date=${open[0]}`))[1].data.cells.find((c) => c.web?.id === rv.id && !c.text.includes('対応'));
 await api(s1, 'PUT', '/api/admin/visit', { date: open[0], time: open[1], bed: cell.bed, visited: true });
 const k = ((await api(s1, 'GET', `/api/admin/karte?month=${open[0].slice(0, 7)}`))[1].rows ?? []).find((r) => r.name.includes('内訳'));
 ok('URL から来た初診は きっかけ 紹介他事業・内訳 やまがた', rv.ok && k?.trig === '紹介他事業' && k?.trigDetail === 'やまがた', JSON.stringify(k && [k.trig, k.trigDetail]));

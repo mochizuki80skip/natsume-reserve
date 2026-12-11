@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatDateJa, minToHm } from '@/lib/time';
 
-interface Item { id: string; date: string; time: number; bed: number; kind: string; name: string }
+interface Item { id: string; date: string; time: number; bed: number; kind: string; name: string; no?: string }
 const KIND_MARK: Record<string, string> = { NEW: '（初診）', ACCIDENT: '（初自）', REVISIT: '（再）', RETURN: '' };
 
 export default function WebNotifier() {
@@ -44,7 +44,7 @@ export default function WebNotifier() {
             <div className="flex-1">
               <div className="font-bold text-sky-800">新しい WEB予約が入りました</div>
               <div className="mt-1">{formatDateJa(x.date)} {minToHm(x.time)}〜（ベッド{x.bed}）</div>
-              <div className="font-bold">{x.name}{KIND_MARK[x.kind] ?? ''}</div>
+              <div className="font-bold">{x.name}{KIND_MARK[x.kind] ?? ''}{x.no && <span className="ml-1 text-xs font-normal tabular-nums">{x.no}</span>}</div>
             </div>
             <button type="button" onClick={() => close(x.id)} aria-label="閉じる" className="text-slate-400 hover:text-slate-700">✕</button>
           </div>

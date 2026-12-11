@@ -167,18 +167,18 @@ function adm_cells_put(): never
             $text = mb_substr(trim((string)($c['text'] ?? '')), 0, 100);
             if ($bed > $beds) continue;
             // WEB予約のセルは、画面には姓だけを出している。姓だけの文字のまま送られてきたら変更なし（フルネームを姓だけで上書きしない）
-            $cur = Db::one('SELECT text, reservationId FROM cell WHERE storeId = ? AND date = ? AND time = ? AND bed = ?', [$sid, $date, $time, $bed]);
-            if ($cur && $cur['reservationId'] && $text !== '' && $text === PublicApi::surnameCell((string)$cur['text'])) continue;
+            $cur = Db::one('SELECT c.text, c.reservationId, r.name AS rName FROM cell c LEFT JOIN reservation r ON r.id = c.reservationId WHERE c.storeId = ? AND c.date = ? AND c.time = ? AND c.bed = ?', [$sid, $date, $time, $bed]);
+            if ($cur && $cur['reservationId'] && $text !== '' && $text === PublicApi::surnameCell((string)$cur['text'], $cur['rName'])) continue;
             // 姓だけの文字に書き足したとき（「様」「（初診）」など）は、フルネームに戻して保存する（同じ人のまま。WEB予約を取り消さない）
-            if ($cur && $cur['reservationId']) $text = PublicApi::unmaskCell($text, (string)$cur['text']);
+            if ($cur && $cur['reservationId']) $text = PublicApi::unmaskCell($text, (string)$cur['text'], $cur['rName']);
             // 画面が古いまま WEB予約のセル・ほかの端末が先に入れたセルを上書きしないようにする（prev＝画面が最後に知っていた内容）
             if (array_key_exists('prev', $c)) {
                 $ct = trim((string)($cur['text'] ?? '')); $pv = trim((string)$c['prev']);
-                if ($cur && $cur['reservationId']) $ct = PublicApi::surnameCell($ct); // 画面が知っているのは姓だけの文字
+                if ($cur && $cur['reservationId']) $ct = PublicApi::surnameCell($ct, $cur['rName']); // 画面が知っているのは姓だけの文字
                 // 画面では空きだったセルに、ほかの端末が先に別の内容を入れていたら、上書きしない（同じ人の打ち足し・打ち直しは OK）
                 $other = $pv === '' && $ct !== '' && ($text === '' || (!str_starts_with($text, $ct) && !str_starts_with($ct, $text)));
                 if ($cur && $ct !== $pv && $ct !== $text && ($cur['reservationId'] || $other)) {
-                    $conflicts[] = ['time' => $time, 'bed' => $bed, 'text' => $cur['reservationId'] ? PublicApi::surnameCell((string)$cur['text']) : (string)$cur['text']];
+                    $conflicts[] = ['time' => $time, 'bed' => $bed, 'text' => $cur['reservationId'] ? PublicApi::surnameCell((string)$cur['text'], $cur['rName']) : (string)$cur['text']];
                     continue;
                 }
             }
@@ -199,6 +199,18 @@ function adm_cells_put(): never
                 if ($wasText === '') {
                     $lg = Db::one("SELECT id, snap FROM cell_log WHERE storeId = ? AND date = ? AND time = ? AND bed = ? AND `after` = '' AND `before` = ? AND snap IS NOT NULL AND createdAt >= ? ORDER BY createdAt DESC LIMIT 1",
                         [$sid, $date, $time, $bed, $text, date('Y-m-d H:i:s', strtotime(Time::nowJstDateTime()) - 3600)]);
+                    // WEB予約のセルは画面に姓だけを出しているので、姓だけの文字で戻されたら、消す前のフルネームで戻す
+                    if (!$lg) {
+                        foreach (Db::all("SELECT l.id, l.snap, l.`before`, r.name AS rName FROM cell_log l LEFT JOIN reservation r ON r.id = JSON_UNQUOTE(JSON_EXTRACT(l.snap, '$.rid')) WHERE l.storeId = ? AND l.date = ? AND l.time = ? AND l.bed = ? AND l.`after` = '' AND l.snap IS NOT NULL AND l.createdAt >= ? ORDER BY l.createdAt DESC LIMIT 5",
+                            [$sid, $date, $time, $bed, date('Y-m-d H:i:s', strtotime(Time::nowJstDateTime()) - 3600)]) as $cand) {
+                            if ($cand['rName'] !== null && PublicApi::surnameCell((string)$cand['before'], $cand['rName']) === $text) {
+                                $lg = $cand; $text = (string)$cand['before'];
+                                Db::exec('UPDATE cell SET text = ? WHERE storeId = ? AND date = ? AND time = ? AND bed = ?', [$text, $sid, $date, $time, $bed]);
+                                Db::exec("UPDATE cell_log SET `after` = ? WHERE storeId = ? AND date = ? AND time = ? AND bed = ? AND `before` = '' AND byCode = ? ORDER BY createdAt DESC LIMIT 1", [$text, $sid, $date, $time, $bed, $by]);
+                                break;
+                            }
+                        }
+                    }
                     $sn = $lg ? json_decode((string)$lg['snap'], true) : null;
                     if (is_array($sn)) {
                         $rid = $sn['rid'] ?? null;
@@ -350,8 +362,9 @@ function adm_web_new_get(): never
     $now = Time::nowJstDateTime();
     $since = (string)($_GET['since'] ?? '');
     if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $since)) Http::json(['now' => $now, 'items' => []]);
-    $rows = Db::all('SELECT id, date, time, bed, kind, name FROM reservation WHERE storeId = ? AND status = ? AND createdAt >= ? ORDER BY createdAt ASC LIMIT 20', [$sid, 'BOOKED', $since]);
-    $items = array_map(fn($r) => ['id' => $r['id'], 'date' => $r['date'], 'time' => (int)$r['time'], 'bed' => (int)$r['bed'], 'kind' => $r['kind'], 'name' => $r['name']], $rows);
+    $rows = Db::all('SELECT id, resNo, date, time, bed, kind, name FROM reservation WHERE storeId = ? AND status = ? AND createdAt >= ? ORDER BY createdAt ASC LIMIT 20', [$sid, 'BOOKED', $since]);
+    // お知らせも予約表と同じく、姓と予約番号だけ（フルネームは出さない）
+    $items = array_map(fn($r) => ['id' => $r['id'], 'date' => $r['date'], 'time' => (int)$r['time'], 'bed' => (int)$r['bed'], 'kind' => $r['kind'], 'name' => Text::surname((string)$r['name']), 'no' => PublicApi::resNoText($r['resNo'] ?? null)], $rows);
     Http::json(['now' => $now, 'items' => $items]);
 }
 
@@ -491,7 +504,10 @@ function adm_move_post(): never
     $need = $cont ? 2 : 1;
     // 元に戻すとき：動かした方と違う予約が入っていたら戻さない（ほかの端末で入れ替わったとき）
     $expect = trim((string)($b['expectText'] ?? ''));
-    if ($expect !== '' && trim((string)$cell['text']) !== $expect) Http::error('動かした先の予約が、ほかの端末で別の内容に変わっているため元に戻せません。予約表を確かめてください', 409);
+    // WEB予約のセルは画面に姓だけを出しているので、姓だけの文字とも比べる
+    $expOk = $expect === '' || trim((string)$cell['text']) === $expect
+        || (!empty($cell['reservationId']) && PublicApi::surnameCell(trim((string)$cell['text']), (string)(Db::one('SELECT name FROM reservation WHERE id = ?', [$cell['reservationId']])['name'] ?? '')) === $expect);
+    if (!$expOk) Http::error('動かした先の予約が、ほかの端末で別の内容に変わっているため元に戻せません。予約表を確かめてください', 409);
 
     // 移動先の時間が、その日の予約表にあるか（管理側だけの枠も可）
     $day = Settings::dayRow(Db::one('SELECT * FROM day_status WHERE storeId = ? AND date = ?', [$sid, $toDate]));

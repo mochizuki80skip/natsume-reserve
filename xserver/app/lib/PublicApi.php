@@ -47,22 +47,36 @@ final class PublicApi
      * 画面（姓だけ）で WEB予約のセルに書き足した文字を、フルネームに戻す（「見本（初診）様」→「見本 太郎（初診）様」）。
      * 姓のあとが（…）・様・記号でないとき（「見本 次郎」など別の人）はそのまま
      */
-    public static function unmaskCell(string $text, string $current): string
+    public static function unmaskCell(string $text, string $current, ?string $name = null): string
     {
         $cur = trim($current);
-        if ($text === '' || Text::isContinuationText($cur) || !preg_match('/^(.*?)((?:（[^）]*）)*)$/u', $cur, $m)) return $text;
-        $full = $m[1]; $sur = Text::surname($full);
+        if ($text === '' || Text::isContinuationText($cur)) return $text;
+        $full = self::splitCellName($cur, $name)[0]; $sur = Text::surname($full);
         if ($sur === $full || !str_starts_with($text, $sur) || str_starts_with($text, $full)) return $text;
         $rest = mb_substr($text, mb_strlen($sur));
         return preg_match('/^(?:$|（|様|[*＊※・\s]*$)/u', $rest) ? $full . $rest : $text;
     }
 
     /** 予約表のセルの文字を、姓だけにする（「見本 太郎（初診）」→「見本（初診）」） */
-    public static function surnameCell(string $text): string
+    public static function surnameCell(string $text, ?string $name = null): string
     {
         if ($text === '' || Text::isContinuationText($text)) return $text; // 2 枠目（上記初診対応など）はそのまま
-        if (!preg_match('/^(.*?)((?:（[^）]*）)*)$/u', trim($text), $m)) return Text::surname($text);
-        return Text::surname($m[1]) . $m[2];
+        [$full, $rest] = self::splitCellName(trim($text), $name);
+        return Text::surname($full) . $rest;
+    }
+
+    /**
+     * セルの文字を「お名前」と「そのあと（（初診）・様・書き足したメモ）」に分ける。
+     * 予約のお名前（$name）が分かれば、それで切る（「見本 太郎（初診） 自賠」→「見本 太郎」「（初診） 自賠」）。
+     * 分からなければ、最初の（ ・様 の前までをお名前とする
+     */
+    private static function splitCellName(string $text, ?string $name): array
+    {
+        $n = trim(preg_replace('/[\s\x{3000}]+/u', ' ', (string)$name) ?? '');
+        $t = preg_replace('/[\s\x{3000}]+/u', ' ', $text) ?? $text;
+        if ($n !== '' && str_starts_with($t, $n)) return [$n, mb_substr($t, mb_strlen($n))];
+        if (preg_match('/^(.*?)((?:（|様).*)$/u', $t, $m) && trim($m[1]) !== '') return [trim($m[1]), $m[2]];
+        return [$t, ''];
     }
 
     public static function cellName(string $kind, string $name): string
