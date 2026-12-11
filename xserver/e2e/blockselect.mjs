@@ -43,7 +43,7 @@ let blocks = (await api('GET', `/api/admin/day?date=${D}`))[1].data.blocks;
 const desc = (bs) => bs.map((b) => `${b.start}-${b.end}:${b.beds.join(',')}:${b.label}`).sort().join(' / ');
 ok('ベッドごとに続いた時間でブロック（ベッド1 10:00〜11:00・ベッド3 10:00〜10:15、理由つき）', desc(blocks) === ['600-660:1:打合せ', '600-615:3:打合せ'].sort().join(' / '), desc(blocks));
 ok('予約表に 🔒打合せ', (await cell(630, 1).locator('input').getAttribute('placeholder')) === '🔒打合せ');
-ok('予約の入った枠はそのまま', (await cell(615, 3).locator('input').inputValue()) === '見本 予約');
+ok('予約の入った枠はそのまま', (await cell(615, 3).locator('input').inputValue()) === '見本'); // 予約表のお名前は「カルテNo 姓」
 // 選んだ枠だけ外す（ベッド1 の 10:15・10:30）
 await cell(615, 1).locator('input').click();
 await cell(630, 1).locator('input').click({ modifiers: ['Control'] }); await p.waitForTimeout(200);

@@ -4,12 +4,15 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
 import { exportFetch, openExport } from './exporthelper.mjs';
 import { skipWhatsNew } from './seen.mjs';
+import { withRealNames } from './realname.mjs';
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003', O = new URL('./', import.meta.url).pathname + 'out-';
 const br = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 skipWhatsNew(br);
 const errs = [];
 const ok = (l, c, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'} ${l} ${x}`); if (!c) process.exitCode = 1; };
-const api = (pg, m, u, b) => pg.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+const api0 = (pg, m, u, b) => pg.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+// 画面のお名前は「カルテNo 姓」なので、確認ではデータベースのフルネームに置き換える（予約表・新患継続率など）
+const api = async (...a) => withRealNames(a.find((x) => typeof x === 'string' && x.startsWith('/api')), await api0(...a));
 async function login(code, pass, user) {
   const p = await br.newPage({ viewport: { width: 1366, height: 900 } });
   p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept());

@@ -3,6 +3,7 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
 import { skipWhatsNew } from './seen.mjs';
+import { withRealNames } from './realname.mjs';
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003', O = new URL('./', import.meta.url).pathname + 'out-';
 const br = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 skipWhatsNew(br);
@@ -10,7 +11,9 @@ const p = await br.newPage({ viewport: { width: 1300, height: 1000 } });
 const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => { errs.push('dialog:' + d.message()); d.dismiss(); });
 const ok = (l, c, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'} ${l} ${x}`); if (!c) process.exitCode = 1; };
 await p.goto(B + '/admin/login/S001'); await p.fill('input[type=password]', 'password'); await p.click('button[type=submit]'); await p.waitForURL(/admin\/day/);
-const api = (m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+const api0 = (m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+// 画面のお名前は「カルテNo 姓」なので、確認ではデータベースのフルネームに置き換える（予約表・新患継続率など）
+const api = async (...a) => withRealNames(a.find((x) => typeof x === 'string' && x.startsWith('/api')), await api0(...a));
 // 3 日以上先の営業日（月・火・水・金。祝日を除く）を 2 つ
 const [D, D2] = (() => { const out = []; const d = new Date(); d.setDate(d.getDate() + 3); while (out.length < 2) { const s = d.toISOString().slice(0, 10); if ([1, 2, 3, 5].includes(d.getDay()) && !['2026-11-23', '2027-01-01'].includes(s)) out.push(s); d.setDate(d.getDate() + 1); } return out; })();
 // 先の日に WEB 予約を入れるので、WEB で予約できる日数の制限を外す
@@ -38,11 +41,11 @@ await p.click('button:has-text("この日時に変更する")'); await p.waitFor
 ok('移動元が空く', (await cell(660, 1).inputValue()) === '' && (await cell(675 === 675 ? 660 : 0, 1).inputValue()) === '');
 const d2 = (await api('GET', `/api/admin/day?date=${D2}`))[1].data;
 const c = d2.cells.filter((x) => x.time === 600 || x.time === 615);
-ok('移動先に氏名と2枠目・WEB情報', c.length === 2 && c.some((x) => x.text === 'ウェブ（初診）' && x.web?.id) && c.some((x) => x.text === '上記初診対応'), JSON.stringify(c.map((x) => x.text)));
+ok('移動先に氏名と2枠目・WEB情報', c.length === 2 && c.some((x) => x.text.includes('ウェブ 花子') && x.web?.id) && c.some((x) => x.text === '上記初診対応'), JSON.stringify(c.map((x) => x.text)));
 const log = (await api('GET', `/api/admin/reservations?from=${D}&to=${D2}&status=all`))[1];
 ok('予約ログの日時も移る', JSON.stringify(log).includes(D2), '');
 const dd = (await api('GET', `/api/admin/day?date=${D}`))[1].data;
-ok('元の日の名簿に「予約変更」と変更先が残る', dd.cancels.some((x) => x.kind === 'CHANGE' && x.nextDate === D2 && x.nextTime === 600 && x.name === 'ウェブ（初診）'), JSON.stringify(dd.cancels));
+ok('元の日の名簿に「予約変更」と変更先が残る', dd.cancels.some((x) => x.kind === 'CHANGE' && x.nextDate === D2 && x.nextTime === 600 && x.name.includes('ウェブ 花子')), JSON.stringify(dd.cancels));
 const back = await api('DELETE', '/api/admin/cancel', { id: dd.cancels.find((x) => x.kind === 'CHANGE')?.id });
 ok('予約変更の記録は予約表に戻せない', back[0] === 409);
 await p.screenshot({ path: O + 'move-toast.png', clip: { x: 0, y: 900, width: 1300, height: 100 } });

@@ -6,6 +6,7 @@ import { execSync } from 'node:child_process';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
 import { exportFetch, openExport } from './exporthelper.mjs';
 import { skipWhatsNew } from './seen.mjs';
+import { withRealNames } from './realname.mjs';
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003';
 const DB = process.env.DB_NAME ?? 'booking';
 const sql = (q) => execSync(`mysql -uroot --default-character-set=utf8mb4 -N ${DB}`, { input: q }).toString().trim();
@@ -21,7 +22,9 @@ async function login(code, pass, user) {
   await p.fill('input[type=password]', pass); await p.click('button[type=submit]'); await p.waitForURL((u) => !u.pathname.includes('/login')); await p.waitForLoadState('networkidle');
   return p;
 }
-const api = (p, m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+const api0 = (p, m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+// 画面のお名前は「カルテNo 姓」なので、確認ではデータベースのフルネームに置き換える（予約表・新患継続率など）
+const api = async (...a) => withRealNames(a.find((x) => typeof x === 'string' && x.startsWith('/api')), await api0(...a));
 sql('DELETE FROM rate_limit');
 const st = await login('S001', 'password');
 const storeName = sql("SELECT name FROM store WHERE code='S001'");
@@ -58,7 +61,7 @@ const mg = await login('', 'Mgpass-2026a', 'mgh1');
 await mg.context().addCookies([{ name: 'bk_store', value: 'S001', url: B }]);
 const mgPut = await put(mg, 600, 5, '見本 MG書換');
 r = await logs(st);
-const mgRow = r.find((x) => x.after === '見本 MG書換');
+const mgRow = r.find((x) => x.time === 600 && x.bed === 5 && x.who.startsWith('管轄MG')); // 履歴のお名前は「カルテNo 姓」
 ok('管轄MG で書き換えたら「管轄MG」と名前が出る', mgPut[0] === 200 && !!mgRow && mgRow.kind === 'EDIT' && mgRow.who.startsWith('管轄MG：見本 管轄'), JSON.stringify([mgPut[0], mgRow]));
 
 // ---------- キャンセル・予約変更（移動）・名簿から戻す ----------

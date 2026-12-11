@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
 import { skipWhatsNew } from './seen.mjs';
+import { withRealNames } from './realname.mjs';
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003';
 const DB = process.env.DB_NAME ?? 'booking';
 const sql = (q) => execSync(`mysql -uroot --default-character-set=utf8mb4 -N ${DB}`, { input: q }).toString().trim();
@@ -19,7 +20,9 @@ async function login() {
   await p.goto(`${B}/admin/login/S001`); await p.fill('input[type=password]', 'password'); await p.click('button[type=submit]'); await p.waitForURL(/admin\/day/); await p.waitForLoadState('networkidle');
   return p;
 }
-const api = (p, m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+const api0 = (p, m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+// 画面のお名前は「カルテNo 姓」なので、確認ではデータベースのフルネームに置き換える（予約表・新患継続率など）
+const api = async (...a) => withRealNames(a.find((x) => typeof x === 'string' && x.startsWith('/api')), await api0(...a));
 sql('DELETE FROM rate_limit');
 const p = await login();
 const D = (() => { const d = new Date(); d.setDate(d.getDate() + 3); for (;;) { const s = d.toISOString().slice(0, 10); if ([1, 2, 3, 5].includes(d.getDay()) && !['2026-11-03', '2026-11-23', '2027-01-01'].includes(s)) return s; d.setDate(d.getDate() + 1); } })();
@@ -44,7 +47,7 @@ ok('削除で氏名と 2 枠目が消え、WEB 予約は取消', !cellAt(d, 600,
 await p.getByRole('button', { name: /元に戻す/ }).first().click(); await p.waitForTimeout(2000);
 d = await day();
 const back = cellAt(d, 600, bed);
-ok('元に戻すで氏名と 2 枠目が戻る', back?.text === '見本（初診）' && sql(`SELECT text FROM cell WHERE storeId=(SELECT id FROM store WHERE code='S001') AND date='${D}' AND time=600 AND bed=${bed}`).includes('見本 戻す') && /上記初診/.test(cellAt(d, 615, bed)?.text ?? ''), JSON.stringify([back?.text, cellAt(d, 615, bed)?.text]));
+ok('元に戻すで氏名と 2 枠目が戻る', back?.text?.includes('見本 戻す') && sql(`SELECT text FROM cell WHERE storeId=(SELECT id FROM store WHERE code='S001') AND date='${D}' AND time=600 AND bed=${bed}`).includes('見本 戻す') && /上記初診/.test(cellAt(d, 615, bed)?.text ?? ''), JSON.stringify([back?.text, cellAt(d, 615, bed)?.text]));
 ok('WEB 予約のつながりも戻る（予約は「予約中」）', !!back?.web && sql(`SELECT status FROM reservation WHERE name='見本 戻す'`) === 'BOOKED', JSON.stringify(back?.web ?? null));
 ok('2 枠目も WEB 予約につながる', sql(`SELECT COUNT(*) FROM cell WHERE reservationId=(SELECT id FROM reservation WHERE name='見本 戻す')`) === '2');
 ok('メニュー（自賠）と来院チェックも戻る', (back?.menus ?? []).includes('自賠') && back?.visited === true, JSON.stringify([back?.menus, back?.visited]));
@@ -66,7 +69,7 @@ ok('1 台目の入力は保存', cellAt(await day(), 660, 5)?.text === '見本 �
 await inp(q).click(); await inp(q).fill('見本 後'); await q.locator('td[data-cell="690:5"] input').first().click(); await q.waitForTimeout(1500);
 ok('2 台目（古い画面）の入力では上書きしない', cellAt(await day(), 660, 5)?.text === '見本 先');
 ok('2 台目に「ほかの端末で先に入力」と知らせる', await q.getByText(/ほかの端末.*先に入力/).isVisible());
-ok('2 台目の画面も先の入力に直る', (await inp(q).inputValue()) === '見本 先');
+ok('2 台目の画面も先の入力に直る', (await inp(q).inputValue()) === '見本'); // 画面は「カルテNo 姓」
 // 同じ人の打ち足しや、自分が入れたセルの書き換えはそのまま保存できる
 await inp(p).click(); await inp(p).fill('見本 先（初診）'); await p.locator('td[data-cell="690:5"] input').first().click(); await p.waitForTimeout(1500);
 ok('自分の入力の打ち足しは保存', cellAt(await day(), 660, 5)?.text === '見本 先（初診）');

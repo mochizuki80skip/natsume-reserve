@@ -39,7 +39,7 @@ for (const d of [D, add(D, 1), D2]) {
 ok('期間の次の日は休業ではない', (await api(hq, 'GET', `/api/admin/closures?date=${add(D, 3)}`))[1].stores.every((r) => !r.part));
 const pub = (await api(s1, 'GET', `/api/public/S001/slots?date=${add(D, 1)}&kind=RETURN`))[1];
 ok('予約ページでは取れない', (pub.slots ?? []).every((x) => x.status === 'closed'), JSON.stringify(pub).slice(0, 120));
-ok('予約は消していない', (await api(s1, 'GET', `/api/admin/day?date=${add(D, 1)}`))[1].data.cells.some((c) => c.text === '見本 休日'));
+ok('予約は消していない', (await api(s1, 'GET', `/api/admin/day?date=${add(D, 1)}`))[1].data.cells.some((c) => c.text === '見本')); // 予約表のお名前は「カルテNo 姓」
 ok('31 日より長い期間は入れられない', (await api(hq, 'PUT', '/api/admin/closures', { date: D, to: add(D, 40), codes: ['S001'], part: 'ALL', note: 'x' }))[0] === 400);
 // 期間でまとめて取り消す
 await sec.getByRole('button', { name: '全店をえらぶ' }).click();

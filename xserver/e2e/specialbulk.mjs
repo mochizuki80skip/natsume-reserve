@@ -55,7 +55,7 @@ ok('時間の外の予約を知らせる（消さない）', (await hq.getByRole
 const slots = (await api(s1, 'GET', `/api/public/S001/slots?date=${D}&kind=RETURN`))[1].slots;
 ok('その日は入れた時間だけ（9:00〜11:45）', slots.length > 0 && slots.every((x) => x.time >= 540 && x.time <= 705), JSON.stringify(slots.map((x) => x.time)));
 ok('店舗の特別な営業日にも出る', (await api(s1, 'GET', '/api/admin/special-days'))[1].rows.some((r) => r.date === D && r.memo === '見本の時短営業'));
-ok('予約は消していない', (await api(s1, 'GET', `/api/admin/day?date=${D}`))[1].data.cells.some((c) => c.text === '見本 午後'));
+ok('予約は消していない', (await api(s1, 'GET', `/api/admin/day?date=${D}`))[1].data.cells.some((c) => c.text === '見本')); // 予約表のお名前は「カルテNo 姓」
 const rows = (await api(hq, 'GET', '/api/admin/special-bulk'))[1].rows;
 ok('一覧にまとめて出る（日付ごと・2 店）', rows.length === 2 && rows.every((r) => r.stores.length === 2), JSON.stringify(rows));
 

@@ -59,6 +59,8 @@ final class Pii
         [$lead, $name, $rest] = self::splitCell($t);
         if ($name === '' || preg_match('/^[0-9０-９\s\x{3000}]*$/u', $name)) return $t;
         if ($lead !== '') $cardNo = $cardNo ?: Karte::leadingCardNo($t);
+        // セルに書いた電話番号は出さない（予約表に電話番号は出さない決まり）
+        $rest = preg_replace('/[\s\x{3000}]*\+?[0-9０-９][0-9０-９\-－‐ー]{8,}[0-9０-９]/u', '', $rest) ?? $rest;
         return self::label($storeId, $name, $cardNo, $resNo) . $rest;
     }
 
@@ -74,7 +76,8 @@ final class Pii
         $t = trim($text);
         $lead = '';
         if (preg_match('/^[0-9０-９]{2,8}[\s\x{3000}]*(?=[^\s\x{3000}0-9０-９])/u', $t, $m)) { $lead = $m[0]; $t = mb_substr($t, mb_strlen($m[0])); }
-        if (!preg_match('/^(.*?)((?:（|\(|様|さん|[0-9０-９]{1,3}$).*)$/u', $t, $mm) || trim($mm[1]) === '') return [$lead, $t, ''];
+        // お名前のあと：（初診）などの印・様・回数、空白のあとの「初診」「初自」「再来」「新三」などの印（括弧なし）・電話番号
+        if (!preg_match('/^(.*?)((?:（|\(|様|さん|[\s\x{3000}]+(?:初診|初自|初|再来|再診|再|新自|新三|自賠|矯正)(?=[\s\x{3000}（(]|$)|[\s\x{3000}]*[0-9０-９\-－]{6,}|[0-9０-９]{1,3}$).*)$/u', $t, $mm) || trim($mm[1]) === '') return [$lead, $t, ''];
         $name = rtrim($mm[1]);
         return [$lead, $name, mb_substr($t, mb_strlen($name))];
     }
@@ -94,8 +97,14 @@ final class Pii
         foreach (array_unique([self::label($storeId, $name, $cardNo), Text::surname(Karte::nameOfText($name))]) as $p) {
             if ($p === '' || !str_starts_with($text, $p) || str_starts_with($text, $lead . $name)) continue;
             $rest = mb_substr($text, mb_strlen($p));
-            if (preg_match('/^[\s\x{3000}]+([\x{4E00}-\x{9FFF}々ぁ-んァ-ヶー]{1,4})$/u', $rest, $g) && !in_array($g[1], ['様', 'さま', 'さん'], true)) return $text; // 別の方の「姓 名」
-            return $lead . $name . $rest;
+            // 書き足し：何もなし・（初診）などの印・様・回数・※ など。空白のあとのメモ（「 自賠」など）も書き足し
+            // 書き足しでない：姓のすぐあとに文字（「見本一郎」＝打ち直し）・空白のあとが「姓 名」の名前だけ（「見本 次郎」＝別の方）
+            if ($rest === '' || preg_match('/^(?:[（(様※＊*・]|さん|さま|[0-9０-９])/u', $rest)) return $lead . $name . $rest;
+            if (preg_match('/^[\s\x{3000}]+(.+)$/u', $rest, $g)) {
+                if (preg_match('/^[\x{4E00}-\x{9FFF}々ぁ-んァ-ヶー]{1,4}$/u', $g[1]) && !in_array($g[1], ['様', 'さま', 'さん', '初診', '初自', '再来', '再診', '新自', '新三', '自賠', '矯正'], true)) return $text; // 別の方の「姓 名」
+                return $lead . $name . $rest;
+            }
+            return $text;
         }
         return $text;
     }

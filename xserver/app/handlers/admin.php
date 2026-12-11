@@ -178,6 +178,14 @@ function adm_cells_put(): never
             // カルテNo を入れて「1600 見本」になった入力は、患者一覧などのフルネームで保存する（数え方は今までどおり氏名でも）
             $inCard = Text::halfNo((string)($c['cardNo'] ?? ''));
             if ($inCard !== '') $text = Pii::fromCard($sid, $text, $inCard, adm_card_name($sid, patient_no($inCard)));
+            // 「元に戻す」「このセルに戻す」などで画面の文字（「カルテNo 姓」）が送られてきたら、このセルの記録にあるフルネームで戻す
+            if (Pii::isNameCell($text) && $text === mb_substr(trim((string)($c['text'] ?? '')), 0, 100)) {
+                foreach (Db::all('SELECT `before`, `after` FROM cell_log WHERE storeId = ? AND date = ? AND time = ? AND bed = ? ORDER BY createdAt DESC LIMIT 20', [$sid, $date, $time, $bed]) as $lgv) {
+                    foreach ([(string)$lgv['before'], (string)$lgv['after']] as $v) {
+                        if ($v !== '' && $v !== $text && Pii::cellLabel($sid, $v) === $text) { $text = $v; break 2; }
+                    }
+                }
+            }
             // 画面が古いまま WEB予約のセル・ほかの端末が先に入れたセルを上書きしないようにする（prev＝画面が最後に知っていた内容）
             if (array_key_exists('prev', $c)) {
                 $ct = trim((string)($cur['text'] ?? '')); $pv = trim((string)$c['prev']);
@@ -208,11 +216,12 @@ function adm_cells_put(): never
                         [$sid, $date, $time, $bed, $text, date('Y-m-d H:i:s', strtotime(Time::nowJstDateTime()) - 3600)]);
                     // 画面は「カルテNo 姓」なので、その形で戻されたら、消す前のフルネームで戻す
                     if (!$lg) {
-                        foreach (Db::all("SELECT l.id, l.snap, l.`before`, r.cardNo AS rCardNo FROM cell_log l LEFT JOIN reservation r ON r.id = JSON_UNQUOTE(JSON_EXTRACT(l.snap, '$.rid')) WHERE l.storeId = ? AND l.date = ? AND l.time = ? AND l.bed = ? AND l.`after` = '' AND l.snap IS NOT NULL AND l.createdAt >= ? ORDER BY l.createdAt DESC LIMIT 5",
+                        foreach (Db::all("SELECT l.id, l.snap, l.`before`, r.cardNo AS rCardNo FROM cell_log l LEFT JOIN reservation r ON r.id = JSON_UNQUOTE(JSON_EXTRACT(l.snap, '$.rid')) WHERE l.storeId = ? AND l.date = ? AND l.time = ? AND l.bed = ? AND l.`after` = '' AND l.createdAt >= ? ORDER BY l.createdAt DESC LIMIT 5",
                             [$sid, $date, $time, $bed, date('Y-m-d H:i:s', strtotime(Time::nowJstDateTime()) - 3600)]) as $cand) {
-                            $snapCard = (string)(json_decode((string)$cand['snap'], true)['cardNo'] ?? '');
+                            $snapCard = (string)((json_decode((string)($cand['snap'] ?? ''), true) ?: [])['cardNo'] ?? '');
                             if (Pii::cellLabel($sid, (string)$cand['before'], $snapCard !== '' ? $snapCard : $cand['rCardNo']) === $text) {
-                                $lg = $cand; $text = (string)$cand['before'];
+                                $text = (string)$cand['before'];
+                                if ($cand['snap'] !== null) $lg = $cand; // メニュー・担当・WEB予約なども戻す（記録があるときだけ）
                                 Db::exec('UPDATE cell SET text = ? WHERE storeId = ? AND date = ? AND time = ? AND bed = ?', [$text, $sid, $date, $time, $bed]);
                                 Db::exec("UPDATE cell_log SET `after` = ? WHERE storeId = ? AND date = ? AND time = ? AND bed = ? AND `before` = '' AND byCode = ? ORDER BY createdAt DESC LIMIT 1", [$text, $sid, $date, $time, $bed, $by]);
                                 break;
@@ -664,7 +673,9 @@ function adm_cell_log_get(): never
     $date = Http::query('date', '');
     if (!Time::isValidDate($date)) Http::error('日付が正しくありません', 400);
     $rows = Db::all('SELECT id, time, bed, `before`, `after`, byCode, createdAt, kind, note FROM cell_log WHERE storeId = ? AND date = ? ORDER BY createdAt DESC LIMIT 200', [$ctx['store']['id'], $date]);
-    Http::json(['rows' => array_map(fn($r) => ['id' => $r['id'], 'time' => (int)$r['time'], 'bed' => (int)$r['bed'], 'before' => $r['before'], 'after' => $r['after'], 'byCode' => $r['byCode'], 'who' => adm_who((string)$r['byCode']), 'kind' => $r['kind'], 'note' => $r['note'], 'createdAt' => $r['createdAt']], $rows)]);
+    $sid = (string)$ctx['store']['id'];
+    // お名前は「カルテNo 姓」（フルネームは出さない。「このセルに戻す」はサーバーの記録のフルネームで戻す）
+    Http::json(['rows' => array_map(fn($r) => ['id' => $r['id'], 'time' => (int)$r['time'], 'bed' => (int)$r['bed'], 'before' => Pii::cellLabel($sid, (string)$r['before']), 'after' => Pii::cellLabel($sid, (string)$r['after']), 'byCode' => $r['byCode'], 'who' => adm_who((string)$r['byCode']), 'kind' => $r['kind'], 'note' => $r['note'], 'createdAt' => $r['createdAt']], $rows)]);
 }
 
 /** 名簿から予約表に戻す */

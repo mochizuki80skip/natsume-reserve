@@ -31,7 +31,7 @@ await api(st, 'POST', '/api/admin/patients', { rows: [{ no: '009101', name: '見
 await st.goto(`${B}/admin/day/${D}`); await st.waitForSelector('#grid'); await st.waitForTimeout(500);
 const inp = st.locator('td[data-cell="540:2"] input').first();
 await inp.click(); await inp.fill('9101'); await st.waitForTimeout(700); await inp.press('Enter'); await st.waitForTimeout(1800);
-ok('診察券番号 → 氏名に置き換わる', (await inp.inputValue()) === '見本 番号', await inp.inputValue());
+ok('診察券番号 → 「カルテNo 姓」に置き換わる（フルネームは出さない）', (await inp.inputValue()) === '9101 見本', await inp.inputValue());
 ok('番号（カルテNo）もセルに残る', cardOf(540, 2) === '9101', cardOf(540, 2));
 // 同じ人の書き足し（「様」）では番号は残る・別の人に書き換えたら外れる
 await api(st, 'PUT', '/api/admin/cells', { date: D, cells: [{ time: 540, bed: 2, text: '見本 番号様' }] });

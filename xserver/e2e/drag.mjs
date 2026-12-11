@@ -3,6 +3,7 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(new URL('../frontend/package.json', import.meta.url))('playwright');
 import { skipWhatsNew } from './seen.mjs';
+import { withRealNames } from './realname.mjs';
 const B = process.env.BASE_URL ?? 'http://127.0.0.1:3003', O = new URL('./', import.meta.url).pathname + 'out-';
 const br = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 skipWhatsNew(br);
@@ -10,7 +11,9 @@ const p = await br.newPage({ viewport: { width: 1300, height: 1000 } });
 const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => { errs.push('dialog:' + d.message()); d.dismiss(); });
 const ok = (l, c, x = '') => { console.log(`${c ? 'PASS' : 'FAIL'} ${l} ${x}`); if (!c) process.exitCode = 1; };
 await p.goto(B + '/admin/login/S001'); await p.fill('input[type=password]', 'password'); await p.click('button[type=submit]'); await p.waitForURL(/admin\/day/);
-const api = (m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+const api0 = (m, u, b) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return [r.status, await r.json().catch(() => null)]; }, [m, u, b]);
+// 画面のお名前は「カルテNo 姓」なので、確認ではデータベースのフルネームに置き換える（予約表・新患継続率など）
+const api = async (...a) => withRealNames(a.find((x) => typeof x === 'string' && x.startsWith('/api')), await api0(...a));
 const D = (() => { const d = new Date(); d.setDate(d.getDate() + 3); for (;;) { const s = d.toISOString().slice(0, 10); if ([1, 2, 3, 5].includes(d.getDay()) && !['2026-11-03', '2026-11-23', '2027-01-01'].includes(s)) return s; d.setDate(d.getDate() + 1); } })() // 3 日後以降の平日（木・日・祝を除く）;
 
 const day = async () => (await api('GET', `/api/admin/day?date=${D}`))[1].data;
@@ -39,7 +42,7 @@ await p.goto(`${B}/admin/day/${D}`); await p.waitForSelector('#grid');
 await dragCell('540:1', '630:2');
 let d = await day();
 ok('動かすと元が空き、置いた場所に入る', textAt(d, 540, 1) === '' && textAt(d, 630, 2) === 'ドラッグ 一郎（再来）', `${textAt(d, 540, 1)} / ${textAt(d, 630, 2)}`);
-ok('画面にもすぐ出る', (await input(540, 1).inputValue()) === '' && (await input(630, 2).inputValue()) === 'ドラッグ 一郎（再来）');
+ok('画面にもすぐ出る', (await input(540, 1).inputValue()) === '' && (await input(630, 2).inputValue()) === 'ドラッグ（再来）'); // 画面は「カルテNo 姓」
 ok('来院チェックも一緒に移る', d.cells.find((x) => x.time === 630 && x.bed === 2)?.visited === true);
 ok('同じ日の中の変更は名簿に残らない', !d.cancels.some((x) => x.kind === 'CHANGE'), JSON.stringify(d.cancels));
 ok('名簿には出ないが、予約変更の人数には数える', d.sameDayChanges === 1, String(d.sameDayChanges));
@@ -67,14 +70,14 @@ const webBed = d.cells.find((x) => x.web && x.text.startsWith('ウェブ')).bed;
 await dragCell(`660:${webBed}`, '570:3');
 d = await day();
 const w = d.cells.find((x) => x.time === 570 && x.bed === 3);
-ok('WEB予約も動かせる（2 枠目・WEBの情報ごと）', w?.text === 'ウェブ（初診）' && w?.web?.id && textAt(d, 585, 3) === '上記初診対応' && textAt(d, 660, webBed) === '' && textAt(d, 675, webBed) === '', JSON.stringify(w));
+ok('WEB予約も動かせる（2 枠目・WEBの情報ごと）', w?.text === 'ウェブ 三子（初診）' && w?.web?.id && textAt(d, 585, 3) === '上記初診対応' && textAt(d, 660, webBed) === '' && textAt(d, 675, webBed) === '', JSON.stringify(w));
 const log = (await api('GET', `/api/admin/reservations?from=${D}&to=${D}&status=all`))[1];
 ok('予約ログの時間も変わる', JSON.stringify(log).includes('"time":570') || JSON.stringify(log).includes('9:30'), JSON.stringify(log).slice(0, 200));
 
 // 5) Ctrl+Z でも戻せる
 await input(900, 5).click(); await p.keyboard.press('Control+z'); await p.waitForTimeout(1200);
 d = await day();
-ok('Ctrl+Z で WEB予約が元の時間へ', textAt(d, 660, webBed) === 'ウェブ（初診）' && !!d.cells.find((x) => x.time === 660 && x.bed === webBed)?.web && textAt(d, 570, 3) === '', JSON.stringify([textAt(d, 660, webBed), textAt(d, 570, 3), d.cells.filter((x) => x.web).map((x) => [x.time, x.bed, x.text])]));
+ok('Ctrl+Z で WEB予約が元の時間へ', textAt(d, 660, webBed) === 'ウェブ 三子（初診）' && !!d.cells.find((x) => x.time === 660 && x.bed === webBed)?.web && textAt(d, 570, 3) === '', JSON.stringify([textAt(d, 660, webBed), textAt(d, 570, 3), d.cells.filter((x) => x.web).map((x) => [x.time, x.bed, x.text])]));
 
 // 6) 枠（施術者の人数）がいっぱいの時間には動かさない
 const capAm = d.capacity.am;
