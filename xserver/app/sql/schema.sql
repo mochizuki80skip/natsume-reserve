@@ -232,6 +232,7 @@ CREATE TABLE IF NOT EXISTS `help_in` (
 
 CREATE TABLE IF NOT EXISTS `reservation` (
   `id` VARCHAR(32) NOT NULL,
+  `resNo` VARCHAR(8) NULL,  -- 予約番号（4 桁。画面では W-1234。予約表では姓と予約番号で見分ける）
   `storeId` VARCHAR(32) NOT NULL,
   `date` CHAR(10) NOT NULL,
   `time` INT NOT NULL,
@@ -257,6 +258,7 @@ CREATE TABLE IF NOT EXISTS `reservation` (
   KEY `res_store_date` (`storeId`, `date`),
   KEY `res_created` (`createdAt`),
   KEY `res_group` (`groupId`),
+  KEY `res_no` (`storeId`, `resNo`),
   CONSTRAINT `fk_res_store` FOREIGN KEY (`storeId`) REFERENCES `store` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

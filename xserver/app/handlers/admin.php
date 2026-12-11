@@ -166,14 +166,17 @@ function adm_cells_put(): never
             $bed = Http::int($c, 'bed', 0, 20);
             $text = mb_substr(trim((string)($c['text'] ?? '')), 0, 100);
             if ($bed > $beds) continue;
+            // WEB予約のセルは、画面には姓だけを出している。姓だけの文字のまま送られてきたら変更なし（フルネームを姓だけで上書きしない）
+            $cur = Db::one('SELECT text, reservationId FROM cell WHERE storeId = ? AND date = ? AND time = ? AND bed = ?', [$sid, $date, $time, $bed]);
+            if ($cur && $cur['reservationId'] && $text !== '' && $text === PublicApi::surnameCell((string)$cur['text'])) continue;
             // 画面が古いまま WEB予約のセル・ほかの端末が先に入れたセルを上書きしないようにする（prev＝画面が最後に知っていた内容）
             if (array_key_exists('prev', $c)) {
-                $cur = Db::one('SELECT text, reservationId FROM cell WHERE storeId = ? AND date = ? AND time = ? AND bed = ?', [$sid, $date, $time, $bed]);
                 $ct = trim((string)($cur['text'] ?? '')); $pv = trim((string)$c['prev']);
+                if ($cur && $cur['reservationId']) $ct = PublicApi::surnameCell($ct); // 画面が知っているのは姓だけの文字
                 // 画面では空きだったセルに、ほかの端末が先に別の内容を入れていたら、上書きしない（同じ人の打ち足し・打ち直しは OK）
                 $other = $pv === '' && $ct !== '' && ($text === '' || (!str_starts_with($text, $ct) && !str_starts_with($ct, $text)));
                 if ($cur && $ct !== $pv && $ct !== $text && ($cur['reservationId'] || $other)) {
-                    $conflicts[] = ['time' => $time, 'bed' => $bed, 'text' => (string)$cur['text']];
+                    $conflicts[] = ['time' => $time, 'bed' => $bed, 'text' => $cur['reservationId'] ? PublicApi::surnameCell((string)$cur['text']) : (string)$cur['text']];
                     continue;
                 }
             }

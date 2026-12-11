@@ -35,7 +35,7 @@ final class Migrate
   KEY `idx_ticket_created` (`createdAt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
 
-    private const VERSION = 78;
+    private const VERSION = 79;
     public const API_KEY_DDL = "CREATE TABLE IF NOT EXISTS `api_key` (
   `id` VARCHAR(32) NOT NULL,
   `name` VARCHAR(40) NOT NULL,
@@ -586,6 +586,15 @@ SQL);
                 $pdo->exec(self::ACCESS_LOG_DDL);
                 $pdo->exec(self::EXPORT_TICKET_DDL);
                 if (!self::hasColumn($pdo, 'admin_account', 'mustChange')) $pdo->exec('ALTER TABLE `admin_account` ADD COLUMN `mustChange` TINYINT(1) NOT NULL DEFAULT 0');
+            }
+            if ($ver < 79) {
+                // 予約番号（W-1234。予約表では姓と予約番号で見分ける）。今ある予約（これからの分）にも付ける
+                if (!self::hasColumn($pdo, 'reservation', 'resNo')) {
+                    $pdo->exec('ALTER TABLE `reservation` ADD COLUMN `resNo` VARCHAR(8) NULL AFTER `id`, ADD KEY `res_no` (`storeId`, `resNo`)');
+                }
+                $rows = $pdo->query("SELECT id, storeId FROM reservation WHERE resNo IS NULL AND date >= DATE_FORMAT(DATE_SUB(NOW(), INTERVAL 7 DAY), '%Y-%m-%d') ORDER BY date ASC")->fetchAll(PDO::FETCH_ASSOC);
+                $up = $pdo->prepare('UPDATE reservation SET resNo = ? WHERE id = ?');
+                foreach ($rows as $r) $up->execute([PublicApi::newResNo((string)$r['storeId']), $r['id']]);
             }
             $st = $pdo->prepare("REPLACE INTO app_meta (k, v) VALUES ('schema', ?)");
             $st->execute([self::VERSION]);

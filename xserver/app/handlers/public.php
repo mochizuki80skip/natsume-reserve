@@ -131,7 +131,9 @@ function pub_reserve(array $p): never
                 Db::exec('INSERT INTO cell (id, storeId, date, time, bed, text, reservationId) VALUES (?, ?, ?, ?, ?, ?, ?)',
                     [Db::newId(), $store['id'], $date, $time + $k * $setting['slotMinutes'], $bed, $text, $rid]);
             }
-            return ['id' => $rid, 'bed' => $bed, 'token' => $token];
+            $resNo = PublicApi::newResNo((string)$store['id']);
+            Db::exec('UPDATE reservation SET resNo = ? WHERE id = ?', [$resNo, $rid]);
+            return ['id' => $rid, 'bed' => $bed, 'token' => $token, 'resNo' => $resNo];
         });
     } finally {
         Db::one('SELECT RELEASE_LOCK(?) AS r', [$lockName]);
@@ -141,17 +143,18 @@ function pub_reserve(array $p): never
     $smsBody = "【{$store['name']}】ご予約を承りました。\n" . Time::formatDateJa($date, false) . ' ' . Time::minToHm($time) . "〜\n"
         . ($kind !== 'RETURN' ? "初めての方・久しぶりの方は10分前にお越しください。\n" : '')
         . "お支払いは現金のみです。マイナンバーカード・受給者証をお持ちください。\n"
+        . '予約番号：' . PublicApi::resNoText($result['resNo']) . "（受付でお伝えください）\n"
         . "ご予約の確認：{$viewUrl}\n"
         . "変更・キャンセルはお電話（{$store['phone']}）へお願いします。";
     $smsStatus = Sms::send($phone, $smsBody);
     Db::exec('UPDATE reservation SET smsStatus = ? WHERE id = ?', [$smsStatus, $result['id']]);
     if (!empty($store['notifyPhone'])) {
         $to = Text::normalizeJpPhone($store['notifyPhone']);
-        // 氏名に URL を書かれても、店舗の携帯にリンクとして届かないようにする
-        $safeName = preg_replace('#(https?://|www\.)\S*#i', '', $name) ?? '';
-        if ($to) Sms::send($to, '【WEB予約】' . Time::formatDateJa($date, false) . ' ' . Time::minToHm($time) . ' ' . PublicApi::KIND_JA[$kind] . " {$safeName} 様");
+        // 店舗の携帯へは姓と予約番号だけ（フルネームは送らない）。氏名に URL を書かれても、リンクとして届かないようにする
+        $safeName = preg_replace('#(https?://|www\.)\S*#i', '', Text::surname($name)) ?? '';
+        if ($to) Sms::send($to, '【WEB予約】' . Time::formatDateJa($date, false) . ' ' . Time::minToHm($time) . ' ' . PublicApi::KIND_JA[$kind] . " {$safeName} 様 " . PublicApi::resNoText($result['resNo']));
     }
-    Http::json(['ok' => true, 'id' => $result['id'], 'token' => $result['token'], 'date' => $date, 'time' => $time, 'smsStatus' => $smsStatus, 'campaign' => Campaign::forCustomer(Campaign::decode($campJson))]);
+    Http::json(['ok' => true, 'id' => $result['id'], 'token' => $result['token'], 'date' => $date, 'time' => $time, 'smsStatus' => $smsStatus, 'resNo' => PublicApi::resNoText($result['resNo']), 'campaign' => Campaign::forCustomer(Campaign::decode($campJson))]);
 }
 
 /** 確認だけ（dryRun）のときに、入れた予約を取り消すための印 */
@@ -256,7 +259,9 @@ function pub_reserve_group(array $p): never
                         Db::exec('INSERT INTO cell (id, storeId, date, time, bed, text, reservationId) VALUES (?, ?, ?, ?, ?, ?, ?)',
                             [Db::newId(), $store['id'], $date, $time + $k * $setting['slotMinutes'], $bed, $text, $rid]);
                     }
-                    $out[] = ['id' => $rid, 'token' => $token, 'kind' => $kind, 'date' => $date, 'time' => $time, 'name' => $name];
+                    $resNo = PublicApi::newResNo((string)$store['id']);
+                    Db::exec('UPDATE reservation SET resNo = ? WHERE id = ?', [$resNo, $rid]);
+                    $out[] = ['id' => $rid, 'token' => $token, 'kind' => $kind, 'date' => $date, 'time' => $time, 'name' => $name, 'resNo' => PublicApi::resNoText($resNo)];
                 }
                 if ($dry) throw new GroupDryRun('ok');
                 return ['groupId' => $groupId, 'people' => $out];
@@ -271,7 +276,7 @@ function pub_reserve_group(array $p): never
     // お客様への SMS は送らない（依頼者の決定）。店舗の携帯への知らせは 1 通にまとめる
     if (!empty($store['notifyPhone'])) {
         $to = Text::normalizeJpPhone($store['notifyPhone']);
-        $lines = array_map(fn($x) => Time::formatDateJa($x['date'], false) . ' ' . Time::minToHm($x['time']) . ' ' . PublicApi::KIND_JA[$x['kind']] . ' ' . (preg_replace('#(https?://|www\.)\S*#i', '', $x['name']) ?? '') . ' 様', $result['people']);
+        $lines = array_map(fn($x) => Time::formatDateJa($x['date'], false) . ' ' . Time::minToHm($x['time']) . ' ' . PublicApi::KIND_JA[$x['kind']] . ' ' . (preg_replace('#(https?://|www\.)\S*#i', '', Text::surname($x['name'])) ?? '') . ' 様 ' . $x['resNo'], $result['people']); // 姓と予約番号だけ
         if ($to) Sms::send($to, '【WEB予約・' . count($lines) . "名】\n" . implode("\n", $lines));
     }
     Db::exec('UPDATE reservation SET smsStatus = ? WHERE groupId = ?', ['SKIPPED', $result['groupId']]);
@@ -291,7 +296,7 @@ function pub_base_url(): string
 function pub_reservation_view(array $p): never
 {
     if (!RateLimit::allow('rview:' . Http::clientIp(), 60, 10 * 60)) Http::error('短時間に多くの操作がありました。しばらくしてからお試しください。', 429);
-    $r = Db::one('SELECT r.date, r.time, r.kind, r.name, r.status, r.campaign, s.code, s.name AS storeName, s.phone AS storePhone FROM reservation r JOIN store s ON s.id = r.storeId WHERE r.viewToken = ?', [$p[1]]);
+    $r = Db::one('SELECT r.date, r.time, r.kind, r.name, r.status, r.campaign, r.resNo, s.code, s.name AS storeName, s.phone AS storePhone FROM reservation r JOIN store s ON s.id = r.storeId WHERE r.viewToken = ?', [$p[1]]);
     if (!$r) Http::error('ご予約が見つかりません', 404);
     $today = Time::nowJst()['date'];
     $store = ['code' => $r['code'], 'name' => $r['storeName'], 'phone' => $r['storePhone']];
@@ -300,7 +305,7 @@ function pub_reservation_view(array $p): never
     if ($daysLeft < 0) Http::json(['state' => 'ENDED', 'store' => $store]);
     $state = $r['status'] === 'CANCELLED' ? 'CANCELLED' : 'BOOKED';
     // お名前は一部を伏せる（URL が他の人に渡っても、フルネームは分からないように）
-    Http::json(['state' => $state, 'store' => $store, 'date' => $r['date'], 'time' => (int)$r['time'], 'kind' => $r['kind'], 'name' => PublicApi::maskName((string)$r['name']), 'daysLeft' => $daysLeft, 'today' => $today, 'campaign' => Campaign::forCustomer(Campaign::decode($r['campaign']))]);
+    Http::json(['state' => $state, 'store' => $store, 'date' => $r['date'], 'time' => (int)$r['time'], 'kind' => $r['kind'], 'name' => PublicApi::maskName((string)$r['name']), 'resNo' => PublicApi::resNoText($r['resNo'] ?? null), 'daysLeft' => $daysLeft, 'today' => $today, 'campaign' => Campaign::forCustomer(Campaign::decode($r['campaign']))]);
 }
 
 /**

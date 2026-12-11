@@ -26,6 +26,31 @@ final class PublicApi
         return mb_substr($n, 0, $keep) . str_repeat('●', max(1, $len - $keep));
     }
 
+    /** 新しい予約番号（4 桁の数字。同じ店舗のこれからの予約と重ならない） */
+    public static function newResNo(string $storeId): string
+    {
+        $from = Time::addDays(Time::nowJst()['date'], -60);
+        for ($i = 0; $i < 50; $i++) {
+            $no = (string)random_int(1000, 9999);
+            if (!Db::one('SELECT 1 AS x FROM reservation WHERE storeId = ? AND resNo = ? AND date >= ?', [$storeId, $no, $from])) return $no;
+        }
+        return (string)random_int(10000, 99999);
+    }
+
+    /** 予約番号の見せ方（W-1234）。番号がなければ空 */
+    public static function resNoText(?string $no): string
+    {
+        return $no ? 'W-' . $no : '';
+    }
+
+    /** 予約表のセルの文字を、姓だけにする（「見本 太郎（初診）」→「見本（初診）」） */
+    public static function surnameCell(string $text): string
+    {
+        if ($text === '' || Text::isContinuationText($text)) return $text; // 2 枠目（上記初診対応など）はそのまま
+        if (!preg_match('/^(.*?)((?:（[^）]*）)*)$/u', trim($text), $m)) return Text::surname($text);
+        return Text::surname($m[1]) . $m[2];
+    }
+
     public static function cellName(string $kind, string $name): string
     {
         return match ($kind) {

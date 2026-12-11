@@ -12,7 +12,7 @@ const KIND_SHORT: Record<Kind, string> = { NEW: 'はじめて（ケガ・痛み�
 interface View {
   state: 'BOOKED' | 'PAST' | 'CANCELLED' | 'ENDED'; // PAST は前の版（ご来院日の翌日まで見られたころ）の答え
   store: { code: string; name: string; phone: string };
-  date?: string; time?: number; kind?: Kind; name?: string; daysLeft?: number;
+  date?: string; time?: number; kind?: Kind; name?: string; resNo?: string; daysLeft?: number;
   campaign?: PublicCampaign | null;
 }
 
@@ -54,6 +54,7 @@ export default function ReservationView() {
             <div className="flex gap-3 py-2.5"><dt className="w-14 shrink-0 text-slate-500">店舗</dt><dd>{store.name}</dd></div>
             <div className="flex gap-3 py-2.5"><dt className="w-14 shrink-0 text-slate-500">ご来院</dt><dd>{KIND_SHORT[data.kind!] ?? ''}</dd></div>
             <div className="flex gap-3 py-2.5"><dt className="w-14 shrink-0 text-slate-500">お名前</dt><dd>{data.name} 様<span className="ml-1 text-[11px] text-slate-500">（一部を伏せて表示）</span></dd></div>
+            {data.resNo && <div className="flex gap-3 py-2.5"><dt className="w-14 shrink-0 text-slate-500">予約番号</dt><dd><b className="tabular-nums">{data.resNo}</b><span className="ml-1 text-[11px] text-slate-500">（受付でお伝えください）</span></dd></div>}
           </dl>
         )}
       </section>

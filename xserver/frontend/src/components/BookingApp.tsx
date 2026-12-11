@@ -27,7 +27,7 @@ export default function BookingApp({ store, smsEnabled, via, refCode, closures =
   const [form, setForm] = useState({ cardNo: '', name: '', phone: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [done, setDone] = useState<{ date: string; time: number; smsStatus: string; token?: string; campaign?: PublicCampaign | null } | null>(null);
+  const [done, setDone] = useState<{ date: string; time: number; smsStatus: string; token?: string; resNo?: string; campaign?: PublicCampaign | null } | null>(null);
   // この端末で前に予約した方の情報（次回は入力欄に最初から入れる）。「別の方の予約をする」で今回は使わない
   const [memory, setMemory] = useState(loadPatient);
   const [useMemory, setUseMemory] = useState(true);
@@ -119,7 +119,7 @@ export default function BookingApp({ store, smsEnabled, via, refCode, closures =
   }
 
   // ご家族（お連れ様）と一緒の予約を送る（全員取れたときだけ予約になる）
-  const [partyDone, setPartyDone] = useState<{ token: string; kind: Kind; date: string; time: number; name: string }[] | null>(null);
+  const [partyDone, setPartyDone] = useState<{ token: string; kind: Kind; date: string; time: number; name: string; resNo?: string }[] | null>(null);
   async function submitParty() {
     if (!sel || !kind) return;
     try {
@@ -329,11 +329,13 @@ export default function BookingApp({ store, smsEnabled, via, refCode, closures =
                   <li key={x.token} className="rounded border px-3 py-2 text-sm">
                     <b>{x.name} 様</b>{i > 0 && <span className="ml-1 text-xs text-slate-500">（お連れ様）</span>}
                     <span className="block text-base">{formatDateJa(x.date)} {minToHm(x.time)}〜</span>
+                    {x.resNo && <span className="block text-xs">予約番号 <b className="tabular-nums">{x.resNo}</b></span>}
                     <Link to={`/r/${x.token}`} className="text-xs text-brand underline">確認ページ</Link>
                   </li>
                 ))}
               </ul>
             : <p className="mt-3 text-base">{formatDateJa(done.date)} {minToHm(done.time)}〜</p>}
+          {!partyDone && done.resNo && <p className="mt-2 rounded bg-brand-light px-3 py-2 text-sm" aria-label="予約番号">予約番号 <b className="text-lg tabular-nums">{done.resNo}</b><span className="block text-xs text-slate-600">ご来院のとき、受付でお伝えください（確認ページ・SMS にも載っています）。</span></p>}
           <p className="mt-1 text-sm text-slate-600">{store.name}</p>
           {done.campaign && <div className="mt-3"><CampaignBox c={done.campaign} compact /></div>}
           {done.smsStatus === 'SENT'

@@ -59,6 +59,8 @@ export default function DayGrid({ data, published, today, onRefresh, onEdited }:
   const staffColors = useMemo(() => staffColorMap(data.colorStaff), [data.colorStaff]);
   // 電話で取った予約の電話番号（セルごと）
   const phoneInfo = useMemo(() => new Map(data.cells.filter((c) => c.phone).map((c) => [key(c.time, c.bed), c.phone!])), [data.cells]);
+  // WEB予約の方が来院の時間に来ないときの連絡用（電話番号を全部出す。出したことはサーバーに記録される）
+  const [callDlg, setCallDlg] = useState<{ name: string; no: string; time: number; phone: string } | null>(null);
   const [phoneDlg, setPhoneDlg] = useState<{ time: number; bed: number; phoneOnly?: { name: string; phone: string } } | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const webInfo = useMemo(() => new Map(data.cells.filter((c) => c.web).map((c) => [key(c.time, c.bed), c.web!])), [data.cells]);
@@ -1129,7 +1131,7 @@ export default function DayGrid({ data, published, today, onRefresh, onEdited }:
                       return (
                         <td key={b} data-cell={k} className={`grid-cell border p-0 ${dragFrom === k ? 'opacity-40' : ''} ${dragOver === k && dragFrom && dragOver !== dragFrom ? (text.trim() && !(dragFrom && isOwnTwo(dragFrom, k)) ? 'outline-dashed outline-2 -outline-offset-2 outline-red-500' : 'outline-dashed outline-2 -outline-offset-2 outline-sky-600 !bg-sky-100') : ''} ${ranged ? 'bg-indigo-100' : bg} ${color?.dark && !ranged ? 'dark-cell' : ''} ${isSel || ranged ? 'outline outline-2 -outline-offset-2 outline-brand' : ''} ${st === 'visited' ? 'shadow-[inset_4px_0_0_#15803d]' : ''}`}
                           style={color && !ranged ? { background: color.bg } : undefined}
-                          title={web ? `WEB予約（${KIND_JA[web.kind] ?? web.kind}）${web.cardNo ? ` 診察券:${web.cardNo}` : ''}${web.group?.leader ? `　お連れ様：${web.group.leader}` : web.group?.others.length ? `　お連れ様あり（${web.group.others.map((o) => o.name).join('・')}）` : ''}` : undefined}>
+                          title={web ? `WEB予約（${KIND_JA[web.kind] ?? web.kind}）${web.no ? ` 予約番号:${web.no}` : ''}${web.cardNo ? ` 診察券:${web.cardNo}` : ''}${web.group?.leader ? `　お連れ様：${web.group.leader}` : web.group?.others.length ? `　お連れ様あり（${web.group.others.map((o) => o.name).join('・')}）` : ''}` : undefined}>
                           <div className={`relative flex items-center ${hasName ? 'has-check pr-4 max-sm:pr-2' : ''}`}>
                             {hasName && (
                               <button type="button" tabIndex={-1} onClick={() => toggleVisit(t, b)} aria-label={visited.has(k) ? '来院チェックを外す' : '来院チェック'}
@@ -1227,6 +1229,7 @@ export default function DayGrid({ data, published, today, onRefresh, onEdited }:
                                     <button type="button" className="block w-full px-3 py-1.5 text-left hover:bg-brand-light" onClick={() => fillBelow(t, b, '上記再来対応')}>下のセルに「上記再来対応」</button>
                                   </>
                                 )}
+                                {web && <button type="button" className="block w-full px-3 py-1.5 text-left hover:bg-brand-light" onClick={async () => { setMenu(null); const p = await revealPhone(`res=${encodeURIComponent(web.id)}`); if (p) setCallDlg({ name: text, no: web.no ?? '', time: t, phone: p }); }}>📞 電話番号を見る（来院がないときの連絡）</button>}
                                 {!web && <button type="button" className="block w-full px-3 py-1.5 text-left hover:bg-brand-light" onClick={async () => { setMenu(null); const cur = phoneInfo.get(k) ? await revealPhone(`date=${data.date}&time=${t}&bed=${b}`) : ''; if (cur === null) return; setPhoneDlg({ time: t, bed: b, phoneOnly: { name: text, phone: cur } }); }}>📞 電話番号を入れる・直す</button>}
                                 <div className="my-1 border-t" />
                                 <button type="button" className="block w-full px-3 py-1.5 text-left font-bold hover:bg-brand-light" onClick={() => openChange(t, b)}>キャンセル・予約変更…</button>
@@ -1235,8 +1238,8 @@ export default function DayGrid({ data, published, today, onRefresh, onEdited }:
                               </div>
                             )}
                           </div>
-                          {web?.group?.leader && hasName && (
-                            <div className="no-print px-1 pb-0.5 text-[7px] leading-none text-slate-500"><span className="font-bold text-sky-700" aria-label={`お連れ様：${web.group.leader}`}>お連れ様：{web.group.leader}</span></div>
+                          {web && hasName && (web.no || web.group?.leader) && (
+                            <div className="no-print px-1 pb-0.5 text-[7px] leading-none tabular-nums text-slate-500" title="予約番号（受付で患者様に確かめる番号）">{web.no && <span aria-label={`予約番号 ${web.no}`}>{web.no}</span>}{web.group?.leader && <span className="ml-1 font-bold text-sky-700" aria-label={`お連れ様：${web.group.leader}`}>お連れ様：{web.group.leader}</span>}</div>
                           )}
                           {!web && hasName && phoneInfo.get(k) && (
                             <div className="no-print px-1 pb-0.5 text-[7px] leading-none tabular-nums text-slate-500" title="電話予約の電話番号の下 4 桁（全部は右クリックの「電話番号を入れる・直す」で。印刷には出ません）">📞{phoneInfo.get(k)}</div>
@@ -1278,6 +1281,16 @@ export default function DayGrid({ data, published, today, onRefresh, onEdited }:
         </table>
       </div>
 
+      {callDlg && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={() => setCallDlg(null)}>
+          <div role="dialog" aria-label="WEB予約の方への連絡" className="w-full max-w-xs rounded-xl bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <p className="text-sm font-bold">{minToHm(callDlg.time)}　{callDlg.name} 様　{callDlg.no}</p>
+            <a href={`tel:${callDlg.phone.replace(/[^\d+]/g, '')}`} className="mt-3 block rounded-lg bg-brand py-3 text-center text-lg font-bold tabular-nums text-white">📞 {callDlg.phone}</a>
+            <p className="mt-2 text-[11px] text-slate-500">電話番号を出したことは記録されます。メモや紙に書き写さないでください。</p>
+            <button type="button" className="mt-3 w-full rounded border py-1.5 text-sm" onClick={() => setCallDlg(null)}>閉じる</button>
+          </div>
+        </div>
+      )}
       {phoneDlg && (
         <PhoneBookingDialog date={data.date} time={phoneDlg.time} bed={phoneDlg.bed} phoneOnly={phoneDlg.phoneOnly}
           belowFree={rows.includes(phoneDlg.time + data.slotMinutes) && !(cells.get(key(phoneDlg.time + data.slotMinutes, phoneDlg.bed)) ?? '').trim()}
