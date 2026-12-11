@@ -78,7 +78,7 @@ ok('名簿から戻したことも残る', r.some((x) => x.kind === 'RESTORE' &&
 // ---------- WEB 予約：受付が出る・氏名に「様」を足しても取消にならず、書き足しの記録が残る ----------
 const rv = await api(st, 'POST', '/api/public/S001/reserve', { kind: 'RETURN', date: D, time: 690, name: '見本 ウェブ', phone: '09011113333', cardNo: '9999' });
 ok('準備：WEB 予約', rv[0] === 200, JSON.stringify(rv[1]).slice(0, 80));
-const wc = (await api(st, 'GET', `/api/admin/day?date=${D}`))[1].data.cells.find((x) => x.time === 690 && x.text.includes('見本 ウェブ'));
+const wc = (await api(st, 'GET', `/api/admin/day?date=${D}`))[1].data.cells.find((x) => x.time === 690 && x.web?.id === rv[1].id);
 await put(st, 690, wc.bed, wc.text + '様6');
 ok('「様6」を足しても WEB 予約は予約中のまま', sql("SELECT status FROM reservation WHERE name='見本 ウェブ'") === 'BOOKED');
 r = await logs(st);
@@ -137,7 +137,7 @@ ok('記録を始める前の取消にも理由（推定）が出る：様など�
 const mine = wl.find((x) => x.name === '見本 ウェブ');
 ok('記録のある取消は、日時とアカウントが出る', !mine || mine.status === 'BOOKED', '');
 const del = await api(st, 'POST', '/api/public/S001/reserve', { kind: 'RETURN', date: D, time: 600, name: '見本 消された', phone: '09011115555', cardNo: '9997' });
-const dc = (await api(st, 'GET', `/api/admin/day?date=${D}`))[1].data.cells.find((x) => x.text.includes('見本 消された'));
+const dc = (await api(st, 'GET', `/api/admin/day?date=${D}`))[1].data.cells.find((x) => x.web?.id === del[1].id && !x.text.includes('対応'));
 await put(st, 600, dc.bed, '');
 const dl = (await api(st, 'GET', `/api/admin/reservations?from=${D}&to=${D}&status=CANCELLED`))[1].rows.find((x) => x.name === '見本 消された');
 ok('予約表で消した取消は、消したアカウントが出る', del[0] === 200 && !!dl && dl.cancelText.includes('店舗：' + storeName) && !dl.cancelText.startsWith('（推定）'), dl?.cancelText);

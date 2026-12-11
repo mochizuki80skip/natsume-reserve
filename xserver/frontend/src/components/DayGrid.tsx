@@ -276,10 +276,22 @@ export default function DayGrid({ data, published, today, onRefresh, onEdited }:
   // 入力中のセルは、入れ終わる（ほかのセルへ移る）まで数えない。名前を入れたとき・WEB 予約などが入ったときに新しく重なったら知らせる
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const dups = useMemo(() => {
-    const m = new Map(cells);
+    // WEB予約のセルは姓だけなので画面では比べない（同じ姓の別の方を重複と間違えないように）。サーバーが調べた「同じお名前のセル」を使う
+    const m = new Map([...cells].filter(([k]) => !webInfo.get(k)));
     if (editingKey) m.delete(editingKey);
-    return findDuplicates(m);
-  }, [cells, editingKey]);
+    const out = findDuplicates(m);
+    const seen = new Set<string>();
+    for (const [k, w] of webInfo) {
+      if (!w?.same?.length || !(cells.get(k) ?? '').trim()) continue;
+      const places = [k, ...w.same.filter((o) => o !== editingKey && (cells.get(o) ?? '').trim())].sort();
+      if (places.length < 2) continue;
+      const key = `web:${places.join(',')}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ key, name: `${(cells.get(k) ?? '').replace(/\s*[（(][^）)]*[）)]\s*$/, '')}（WEB予約 ${w.no ?? ''}）`, places: places.map((p) => { const [time, bed] = p.split(':').map(Number); return { time, bed }; }).sort((a, b) => a.time - b.time || a.bed - b.bed) });
+    }
+    return out;
+  }, [cells, editingKey, webInfo]);
   const dupAlerted = useRef<Set<string> | null>(null);
   useEffect(() => {
     const now = new Set(dups.map((d) => d.key));

@@ -55,6 +55,20 @@ final class DayData
             if (Karte::firstVisitOf($store, (string)$c['text'], $date)['ambiguous']) $staffCheck[(int)$c['time'] . ':' . (int)$c['bed']] = true;
         }
 
+        // WEB予約の方と同じお名前（フルネーム）の予約が、この日のほかのセルにあるか（予約表は姓だけなので、画面では比べられない）。
+        // 画面にはお名前は渡さず、同じお名前のセルの場所（time:bed）だけを渡す
+        $keyOf = [];
+        foreach ($cells as $c) {
+            $t = (string)$c['text'];
+            if ($t === '' || Text::isContinuationText($t) || !Availability::isPatientText($t)) continue;
+            $pk = Karte::personKey($t);
+            if (mb_strlen($pk) >= 2) $keyOf[(int)$c['time'] . ':' . (int)$c['bed']] = $pk;
+        }
+        $sameOf = function (array $c) use ($keyOf): array {
+            $k = (int)$c['time'] . ':' . (int)$c['bed'];
+            if (!isset($keyOf[$k])) return [];
+            return array_values(array_filter(array_keys($keyOf), fn($o) => $o !== $k && $keyOf[$o] === $keyOf[$k]));
+        };
         return [
             'date' => $date,
             // 特別な営業日（プレオープン・イベントなど）なら { sessions, memo }
@@ -77,7 +91,7 @@ final class DayData
                 'time' => (int)$c['time'], 'bed' => (int)$c['bed'], 'text' => $c['rId'] ? PublicApi::surnameCell((string)$c['text']) : $c['text'], 'visited' => (bool)$c['visited'], 'menus' => self::menusOf((string)($c['menus'] ?? '')),
                 'staff' => (string)($c['staff'] ?? ''), 'staffCheck' => isset($staffCheck[(int)$c['time'] . ':' . (int)$c['bed']]),
                 'phone' => ($c['phone'] ?? null) !== null ? Text::maskPhone($c['phone']) : null, // 電話で取った予約の電話番号（下 4 桁だけ。全部は「表示」で）
-                'web' => $c['rId'] ? ['id' => $c['rId'], 'no' => PublicApi::resNoText($c['rNo'] ?? null), 'kind' => $c['rKind'], // 電話番号は予約表に出さない（全部は「予約・来院ログ」の「表示」で）
+                'web' => $c['rId'] ? ['id' => $c['rId'], 'no' => PublicApi::resNoText($c['rNo'] ?? null), 'same' => $sameOf($c), 'kind' => $c['rKind'], // 電話番号は予約表に出さない（全部は「予約・来院ログ」の「表示」で）
                     'cardNo' => $c['rCardNo'], 'campaign' => Campaign::forStore($c['rCampaign'] ?? null), 'group' => $groupOf($c['rGroup'] ?? null, (string)$c['rId'])] : null,
             ], $cells),
             // メニューと物販はセルには同じように付く（色・印・人数はまとめて扱う）。予約表の帯では物販を別の段に出す
