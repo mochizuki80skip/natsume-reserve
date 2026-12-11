@@ -66,7 +66,7 @@ ok('もう一度押すと外れる', (await cell('11:00', 2).inputValue()) === '
 // ⑥ 消した入力の履歴（サーバー）
 await cell('9:00', 1).click(); await p.keyboard.type('上書き 次郎'); await p.keyboard.press('Tab'); await p.waitForTimeout(1200);
 const lg = (await api('GET', `/api/admin/cell-log?date=${D}`))[1];
-ok('書き換えた入力が履歴に残る', lg.rows.some((r) => r.before === '家族' && r.after === '上書き'), JSON.stringify(lg.rows));
+ok('書き換えた入力が履歴に残る', lg.rows.some((r) => r.before === '家族 父' && r.after === '上書き 次郎'), JSON.stringify(lg.rows));
 await cell('9:00', 1).click(); await p.keyboard.press('Delete'); await p.keyboard.press('Tab'); await p.waitForTimeout(1200);
 await p.reload(); await p.waitForSelector('#grid');
 await p.getByText(/この日の変更の履歴/).first().click(); await p.waitForTimeout(800);
