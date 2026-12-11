@@ -38,4 +38,27 @@ final class Mail
         foreach ($to as $a) if (@mb_send_mail($a, $subject, $body, $headers, '-f' . $from)) $n++;
         return $n;
     }
+
+    /**
+     * ファイルを 1 つ付けて送る（毎日のバックアップ）。送れたら true。
+     * 試験用（MAIL_LOG・本番以外）は送らずに、記録と付けたファイル（ログの隣の *.att）を書く
+     */
+    public static function sendFile(string $to, string $subject, string $body, string $fileName, string $bytes): bool
+    {
+        if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
+        $subject = str_replace(["\r", "\n"], ' ', $subject);
+        $fileName = preg_replace('/[^A-Za-z0-9._-]/', '_', $fileName) ?? 'backup.bin';
+        if (Config::str('MAIL_LOG') !== '' || Config::str('APP_ENV') !== 'production') {
+            @file_put_contents(self::logFile() . '.att', $bytes);
+            @file_put_contents(self::logFile(), json_encode(['to' => [$to], 'subject' => $subject, 'body' => $body, 'file' => $fileName, 'size' => strlen($bytes)], JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX);
+            return true;
+        }
+        $from = self::from();
+        $boundary = 'nb' . bin2hex(random_bytes(12));
+        $headers = 'From: ' . mb_encode_mimeheader('なつめ接骨院グループ WEB予約', 'UTF-8') . " <$from>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"$boundary\"";
+        $msg = "--$boundary\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($body))
+            . "--$boundary\r\nContent-Type: application/octet-stream; name=\"$fileName\"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"$fileName\"\r\n\r\n"
+            . chunk_split(base64_encode($bytes)) . "--$boundary--\r\n";
+        return @mail($to, mb_encode_mimeheader($subject, 'UTF-8'), $msg, $headers, '-f' . $from);
+    }
 }

@@ -5,6 +5,8 @@ declare(strict_types=1);
 /** 保持期間を過ぎた予約表（セル）・シフトなどを削除。WEB 予約・キャンセル名簿・入力の履歴は残す（あとから見返すため） */
 function cleanup_run(): array
 {
+    // 古いデータを消す前に、毎日のバックアップ（鍵をかけて、サーバーの外のメールへ。設定していなければ何もしない）
+    $backup = Backup::runIfDue();
     $setting = Settings::global();
     $cutoff = Time::addDays(Time::nowJst()['date'], -$setting['retentionDays']);
     $deleted = [];
@@ -14,7 +16,7 @@ function cleanup_run(): array
         $deleted[$t] = Db::exec("DELETE FROM `$t` WHERE date < ?", [$cutoff]);
     }
     $jibai = Jibai::cleanupNames(); // 自賠請求の氏名も保持期間を過ぎたら消す（金額は残す）
-    return ['ok' => true, 'cutoff' => $cutoff, 'deleted' => $deleted, 'jibai' => $jibai];
+    return ['ok' => true, 'cutoff' => $cutoff, 'deleted' => $deleted, 'jibai' => $jibai, 'backup' => $backup];
 }
 
 /** /api/cron/cleanup?token=CRON_SECRET（または Authorization: Bearer） */

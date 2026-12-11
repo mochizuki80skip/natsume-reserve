@@ -24,6 +24,12 @@ CREATE TABLE IF NOT EXISTS `global_setting` (
   `webStopReason` VARCHAR(60) NOT NULL DEFAULT '',    -- 「現在、〇〇のため WEB 予約を停止中です」の〇〇
   `webStopMessage` VARCHAR(400) NOT NULL DEFAULT '',  -- お知らせの文（空＝はじめの文）
   `webStopUntil` DATETIME NULL,                       -- 再開の日時（日本時間。過ぎたら自動で再開。空＝手で再開するまで）
+  `backupEmail` VARCHAR(200) NOT NULL DEFAULT '',     -- 毎日のバックアップの送り先（本部専用のメール）
+  `backupPubKey` TEXT NULL,                           -- バックアップに鍵をかける「閉める鍵」（公開鍵。開ける鍵は本部が保管し、サーバーには置かない）
+  `backupKeyAt` DATETIME NULL,                        -- 鍵を作った日時
+  `backupLastAt` DATETIME NULL,                       -- 最後にバックアップを作った日時
+  `backupLastOk` TINYINT(1) NOT NULL DEFAULT 0,       -- 最後のバックアップが送れたか
+  `backupLastInfo` VARCHAR(300) NOT NULL DEFAULT '',  -- 最後の結果（大きさ・送れなかった理由）
   `notifyName` VARCHAR(10) NOT NULL DEFAULT 'full', -- 新自・新三の通知に出す患者様：none／karte（カルテNo）／surname（名字＋カルテNo）／full（予約表のとおりの氏名＋カルテNo）
   `updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)

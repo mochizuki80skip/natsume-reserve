@@ -13,6 +13,7 @@ import JibaiNotifyEditor from '@/components/JibaiNotifyEditor';
 import SetupCheck from '@/components/SetupCheck';
 import WebStopEditor from '@/components/WebStopEditor';
 import AccessLogViewer from '@/components/AccessLogViewer';
+import BackupPanel from '@/components/BackupPanel';
 import Fold from '@/components/Fold';
 import { useAdmin } from './Layout';
 
@@ -34,6 +35,7 @@ export default function HqPage() {
       <HqClient key={data.stores.map((s) => `${s.code}:${s.name}:${s.active}`).join(',')} stores={data.stores} areas={data.areas ?? []} setting={data.setting} onRefresh={() => { reload(); refreshMe(); }} />
       <Fold id="webStop" title="WEB予約の停止"><WebStopEditor /></Fold>
       <Fold id="accessLog" title="個人情報の出力・表示の記録" defaultOpen={false}><AccessLogViewer /></Fold>
+      <Fold id="backup" title="バックアップ（毎日・鍵付きでメールへ）" defaultOpen={false}><BackupPanel /></Fold>
       <Fold id="setup" title="WEB予約の設定チェック"><SetupCheck /></Fold>
       <Fold id="closure" title="臨時休業（まとめて）"><ClosureBulkEditor /></Fold>
       <Fold id="special" title="特別な営業日"><SpecialBulkEditor /></Fold>

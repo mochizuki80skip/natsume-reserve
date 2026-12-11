@@ -35,7 +35,16 @@ final class Migrate
   KEY `idx_ticket_created` (`createdAt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
 
-    private const VERSION = 79;
+    private const VERSION = 80;
+    /** バックアップの設定と、最後の結果（global_setting） */
+    public const BACKUP_COLS = [
+        'backupEmail' => "VARCHAR(200) NOT NULL DEFAULT ''",
+        'backupPubKey' => 'TEXT NULL',
+        'backupKeyAt' => 'DATETIME NULL',
+        'backupLastAt' => 'DATETIME NULL',
+        'backupLastOk' => 'TINYINT(1) NOT NULL DEFAULT 0',
+        'backupLastInfo' => "VARCHAR(300) NOT NULL DEFAULT ''",
+    ];
     public const API_KEY_DDL = "CREATE TABLE IF NOT EXISTS `api_key` (
   `id` VARCHAR(32) NOT NULL,
   `name` VARCHAR(40) NOT NULL,
@@ -595,6 +604,12 @@ SQL);
                 $rows = $pdo->query("SELECT id, storeId FROM reservation WHERE resNo IS NULL AND date >= DATE_FORMAT(DATE_SUB(NOW(), INTERVAL 7 DAY), '%Y-%m-%d') ORDER BY date ASC")->fetchAll(PDO::FETCH_ASSOC);
                 $up = $pdo->prepare('UPDATE reservation SET resNo = ? WHERE id = ?');
                 foreach ($rows as $r) $up->execute([PublicApi::newResNo((string)$r['storeId']), $r['id']]);
+            }
+            if ($ver < 80) {
+                // 毎日のバックアップ（鍵をかけて、サーバーの外のメールへ送る）
+                foreach (self::BACKUP_COLS as $col => $def) {
+                    if (!self::hasColumn($pdo, 'global_setting', $col)) $pdo->exec("ALTER TABLE `global_setting` ADD COLUMN `$col` $def");
+                }
             }
             $st = $pdo->prepare("REPLACE INTO app_meta (k, v) VALUES ('schema', ?)");
             $st->execute([self::VERSION]);

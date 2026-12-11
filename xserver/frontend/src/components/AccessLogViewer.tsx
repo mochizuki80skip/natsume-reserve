@@ -6,7 +6,7 @@ interface Row { at: string; who: string; code: string; store: string; kind: stri
 interface Sum { who: string; code: string; export: number; exportRows: number; view: number; phone: number; alert: number }
 interface Resp { from: string; to: string; alerts7: number; rows: Row[]; summary: Sum[] }
 
-const KINDS: [string, string][] = [['', 'すべて'], ['export', '出力'], ['view', '一覧・検索'], ['phone', '電話番号の表示'], ['alert', '警告']];
+const KINDS: [string, string][] = [['', 'すべて'], ['export', '出力'], ['view', '一覧・検索'], ['phone', '電話番号の表示'], ['alert', '警告'], ['backup', 'バックアップ']];
 
 export default function AccessLogViewer() {
   const [q, setQ] = useState({ kind: '', from: '', to: '' });

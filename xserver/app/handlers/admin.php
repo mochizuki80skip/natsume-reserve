@@ -95,6 +95,8 @@ function adm_me(): never
         'idleMinutes' => intdiv(Auth::IDLE[$s['role']] ?? 1800, 60),
         // 個人情報の大量の出力・表示で止めた警告（本部だけ。直近 7 日）
         'accessAlerts' => $s['role'] === 'hq' ? AccessLog::recentAlerts() : 0,
+        // 本部：バックアップを設定しているのに、2 日以上送れていない
+        'backupStale' => $s['role'] === 'hq' && (fn($b) => ($b['email'] !== '' || $b['hasKey']) && $b['stale'])(Backup::status()),
         'smsEnabled' => Sms::enabled(),
         // 新自（交通事故）の事故日・事故内容の未入力（メニューの「新患継続率」に赤い数字で出す）
         'accidentMissing' => $store && !(int)($store['jibaiOnly'] ?? 0) ? Karte::accidentMissing($store['id']) : 0,

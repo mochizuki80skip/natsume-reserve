@@ -141,6 +141,11 @@ export default function AdminLayout() {
           ⚠ 個人情報の大量の出力・表示を止めた警告が、直近 7 日に {me.accessAlerts} 件あります。<a href="/admin/hq#accessLog" className="underline">本部の設定の「個人情報の出力・表示の記録」</a>で確かめてください。
         </p>
       )}
+      {hq && me.backupStale && (
+        <p className="no-print border-b border-red-300 bg-red-50 px-3 py-1.5 text-sm font-bold text-red-800" role="alert">
+          ⚠ 2 日以上、バックアップが送れていません。<a href="/admin/hq#backup" className="underline">本部の設定の「バックアップ」</a>で確かめてください。
+        </p>
+      )}
       <UpdateBanner role={me.session.role} />
       <WhatsNew role={me.session.role} />
       <JibaiAlertDialog alert={me.jibaiAlert} role={me.session.role} today={me.today} />

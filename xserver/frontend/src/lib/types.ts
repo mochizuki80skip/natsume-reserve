@@ -68,6 +68,7 @@ export interface Me {
   idleMinutes?: number;
   /** 個人情報の大量の出力・表示で止めた警告（本部だけ・直近 7 日） */
   accessAlerts?: number;
+  backupStale?: boolean;
 }
 
 /** 自賠請求の提出のアラート（その月の最終営業日から提出するまで。締め切り：翌月 5 日） */
