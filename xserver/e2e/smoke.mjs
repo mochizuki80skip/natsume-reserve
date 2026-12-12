@@ -251,7 +251,7 @@ ok('複数セル貼り付け', r4 === '高橋' && r5 === '田中', `${r4}/${r5}`
   await ap.reload(); await ap.waitForSelector('table');
   const rowOf = (t) => ap.locator('#grid tbody tr').filter({ has: ap.locator('td', { hasText: new RegExp(`^${hm(t)}$`) }) });
   const v = async (t, bed) => rowOf(t).locator('input').nth(bed - 1).inputValue();
-  ok('Excel貼付: 9:00 ベッド1', (await v(540, 1)) === 'エ●●●●●', await v(540, 1)); // 予約表のお名前は「カルテNo 姓」（名字が分からない形は 1 文字目のあとを伏せる）
+  ok('Excel貼付: 9:00 ベッド1', (await v(540, 1)) === 'エクセル', await v(540, 1)); // 予約表のお名前は「カルテNo 姓」（カタカナ＋漢字は前のカタカナを名字に）
   ok('Excel貼付: 結合セル→ベッド2に入る', (await v(705, 2)) === '十一', await v(705, 2));
   ok('Excel貼付: 12:00行を飛ばして15:00に入る（12:00は変わらない）', (await v(900, 3)) === '十五時' && (await v(720, 3)) === noonBefore, `${await v(900, 3)} / 12:00='${await v(720, 3)}'`);
   ok('Excel貼付: 18:15 ベッド1（午後の後半）', (await v(1095, 1)) === '十八', await v(1095, 1));

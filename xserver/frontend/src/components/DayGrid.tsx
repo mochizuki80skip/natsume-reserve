@@ -89,6 +89,19 @@ export default function DayGrid({ data, published, today, onRefresh, onEdited }:
   const setCellsServer = (f: (n: Map<string, string>) => void) => setCells((m) => { const n = new Map(m); f(n); for (const [k, v] of n) if (m.get(k) !== v) serverText.current.set(k, v); return n; });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputs = useRef(new Map<string, HTMLInputElement>());
+  // 入力中に保存されたセルの、画面に出す文字（「カルテNo 姓」）。セルを離れたときにそろえる
+  const pendingLabel = useRef(new Map<string, { text: string; sent: string }>());
+  const applyPending = (k: string) => {
+    const pl = pendingLabel.current.get(k);
+    if (!pl) return;
+    pendingLabel.current.delete(k);
+    setCells((m) => {
+      if (m.get(k) !== pl.sent || dirty.current.has(k)) return m;
+      const n = new Map(m); n.set(k, pl.text); serverText.current.set(k, pl.text);
+      for (const h of history.current) if (!('move' in h)) for (const y of h) if (y.k === k && y.after === pl.sent) y.after = pl.text;
+      return n;
+    });
+  };
   // 元に戻す：変更のまとまり（セルごとの「前」と「後」）を新しい順に積む。画面を開いている間だけ
   // セルをマウスで動かしたもの（move）も積む。戻すときはサーバーで元の場所へ動かし直す
   const history = useRef<(CellChange[] | MoveStep)[]>([]);
@@ -183,7 +196,9 @@ export default function DayGrid({ data, published, today, onRefresh, onEdited }:
           let n: Map<string, string> | null = null;
           for (const x of saved) {
             const k = key(x.time, x.bed);
+            // 入力中のセル（カーソルがある・日本語の変換中）は置き換えない（打っている途中で文字が変わると入力が崩れるため）。セルを離れて保存したあとにそろう
             if (lost.has(k) || dirty.current.has(k) || m.get(k) !== sent.get(k) || x.text === m.get(k)) continue;
+            if (inputs.current.get(k) === document.activeElement) { pendingLabel.current.set(k, { text: x.text, sent: sent.get(k) ?? '' }); continue; }
             n ??= new Map(m); n.set(k, x.text); serverText.current.set(k, x.text);
             // 「元に戻す」の記録も、画面の文字（「カルテNo 姓」）にそろえる（そろえないと「内容が変わっていた」と出て戻せない）
             for (const h of history.current) if (!('move' in h)) for (const y of h) if (y.k === k && y.after === sent.get(k)) y.after = x.text;
@@ -1225,6 +1240,7 @@ export default function DayGrid({ data, published, today, onRefresh, onEdited }:
                                 focusSnap.current = null;
                                 setEditingKey(null);
                                 void flush();
+                                applyPending(k);
                               }}
                               onFocus={(e) => {
                                 e.currentTarget.select(); justFocused.current = true; setSel({ time: t, bed: b });

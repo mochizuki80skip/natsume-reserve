@@ -54,6 +54,13 @@ final class Text
         $len = class_exists('Karte', false) ? Karte::guessSurnameLen($n) : null;
         if ($len !== null && $len < mb_strlen($n)) return mb_substr($n, 0, $len);
         if ($len !== null && $len === mb_strlen($n) && $len <= 2) return $n; // 2 文字だけ（名字だけの可能性が高い）
+        // ひらがな・カタカナだけ（空白なし）：4 文字までは名字だけとみなしてそのまま。5 文字からは、うしろの 3 文字（名前の分）だけを伏せる
+        //（例：もちづきたろう → もちづき●●●。患者一覧のフリガナと合うときは、Pii でフリガナの名字を使う）
+        if (preg_match('/^([ぁ-んァ-ヶー]{1,6})[\x{4E00}-\x{9FFF}々]/u', $n, $km)) return $km[1]; // ひらがなの名字＋漢字の名前（みほん太郎 → みほん）
+        if (preg_match('/^[ぁ-んァ-ヶーｦ-ﾟ]+$/u', $n)) {
+            $l = mb_strlen($n);
+            return $l <= 4 ? $n : mb_substr($n, 0, $l - 3) . '●●●';
+        }
         return mb_substr($n, 0, 1) . str_repeat('●', max(0, mb_strlen($n) - 1));
     }
 

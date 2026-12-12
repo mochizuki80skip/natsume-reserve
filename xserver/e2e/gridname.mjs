@@ -49,7 +49,13 @@ await p.reload(); await p.waitForSelector('td[data-cell="540:1"] input'); await 
 const all = await p.locator('#grid input').evaluateAll((els) => els.map((e) => e.value).join(' '));
 ok('開き直しても予約表にフルネームは出ない', !/見本 (太郎|花子|次郎)/.test(all) && all.includes('1600 見本'), all.match(/\S*見本\S*/g)?.join(' '));
 ok('印刷の画面にもフルネームは出ない', !/見本 (太郎|花子|次郎)/.test(JSON.stringify((await api('GET', `/api/admin/day?date=${D}`))[1].data.cells)));
-// 7) 患者一覧の確かめ（カルテNo → お名前）も「カルテNo 姓」
+// 7) ゆっくり打っても（途中で保存されても）、入力中のセルの文字は変わらない（日本語入力の変換中に文字が変わると入力が崩れるため）
+await input('960:2').click();
+for (const ch of 'もちづきたろう') { await p.keyboard.type(ch); await p.waitForTimeout(350); }
+ok('入力中は打った文字のまま（途中で保存されても置き換えない）', (await input('960:2').inputValue()) === 'もちづきたろう', await input('960:2').inputValue());
+await p.keyboard.press('Enter'); await p.waitForTimeout(1200);
+ok('セルを離れると「姓」に（ひらがなは名字らしい前の部分を出し、うしろ 3 文字だけ伏せる）', (await input('960:2').inputValue()) === 'もちづき●●●' && dbText(960, 2) === 'もちづきたろう', `${await input('960:2').inputValue()} / ${dbText(960, 2)}`);
+// 8) 患者一覧の確かめ（カルテNo → お名前）も「カルテNo 姓」
 ok('カルテNo の確かめも「カルテNo 姓」', (await api('GET', '/api/admin/patients/lookup?no=1600'))[1].name === '1600 見本');
 ok('画面のエラーなし', errs.length === 0, errs.join(' / '));
 await br.close();

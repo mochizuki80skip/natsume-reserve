@@ -49,19 +49,19 @@ ok('選んだセルを Delete でまとめて消す', (await cell('9:00', 1).inp
 await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
 ok('Ctrl+Z で戻る', (await cell('9:00', 1).inputValue()) === '家族' && (await cell('9:30', 1).inputValue()) === '家族');
 
-// ④ 新患・再来・新自
+// ④ 新患・再来・新自（入力中のセルは、セルを離れるまで打った文字のまま）
 await cell('11:00', 2).click(); await p.keyboard.type('区分 太郎');
 const bar = p.getByRole('group', { name: '予約のメニュー' });
 await bar.getByRole('button', { name: '新患', exact: true }).click(); await p.waitForTimeout(300);
-ok('新患 → （初診）と下に上記初診対応', (await cell('11:00', 2).inputValue()) === '区分（初診）' && (await cell('11:15', 2).inputValue()) === '上記初診対応');
+ok('新患 → （初診）と下に上記初診対応', (await cell('11:00', 2).inputValue()) === '区分 太郎（初診）' && (await cell('11:15', 2).inputValue()) === '上記初診対応', `${await cell('11:00', 2).inputValue()} / ${await cell('11:15', 2).inputValue()}`);
 await bar.getByRole('button', { name: '再来', exact: true }).click(); await p.waitForTimeout(300);
-ok('再来に付け替え', (await cell('11:00', 2).inputValue()) === '区分（再来）' && (await cell('11:15', 2).inputValue()) === '上記再来対応');
+ok('再来に付け替え', (await cell('11:00', 2).inputValue()) === '区分 太郎（再来）' && (await cell('11:15', 2).inputValue()) === '上記再来対応');
 await bar.getByRole('button', { name: '新自', exact: true }).click(); await p.waitForTimeout(800);
-ok('新自に付け替え', (await cell('11:00', 2).inputValue()) === '区分（新自）');
+ok('新自に付け替え', (await cell('11:00', 2).inputValue()) === '区分 太郎（新自）');
 const statN = async (label) => Number(await p.locator(`[aria-label="${label}の人数"]`).getAttribute('data-all'));
 ok('新自は初診と自賠に数える', (await statN('初診')) >= 1 && (await statN('自賠')) === 1, `${await statN('初診')} ${await statN('自賠')}`);
 await bar.getByRole('button', { name: '新自', exact: true }).click(); await p.waitForTimeout(300);
-ok('もう一度押すと外れる', (await cell('11:00', 2).inputValue()) === '区分' && (await cell('11:15', 2).inputValue()) === '');
+ok('もう一度押すと外れる', (await cell('11:00', 2).inputValue()) === '区分 太郎' && (await cell('11:15', 2).inputValue()) === '');
 
 // ⑥ 消した入力の履歴（サーバー）
 await cell('9:00', 1).click(); await p.keyboard.type('上書き 次郎'); await p.keyboard.press('Tab'); await p.waitForTimeout(1200);

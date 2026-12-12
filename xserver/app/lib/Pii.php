@@ -12,6 +12,27 @@ final class Pii
     /** 店舗ごとの「詰めた氏名 → カルテNo」（患者一覧から。同じ氏名が 2 人以上いるときは使わない） */
     private static array $cards = [];
 
+    /** 店舗ごとの「詰めたフリガナ（ひらがな） → 名字の読みの文字数」（患者一覧から） */
+    private static array $kanaSur = [];
+
+    /** ひらがな・カタカナだけのお名前（空白なし）の名字：患者一覧のフリガナ（「モチヅキ タロウ」）と合えば、その名字の分。合わなければ null */
+    public static function kanaSurname(string $storeId, string $name): ?string
+    {
+        $n = trim($name);
+        if (!preg_match('/^[ぁ-んァ-ヶー]+$/u', $n)) return null;
+        if (!isset(self::$kanaSur[$storeId])) {
+            $map = [];
+            foreach (Db::all("SELECT kana FROM patient_card WHERE storeId = ? AND kana <> ''", [$storeId]) as $p) {
+                $parts = preg_split('/[\s\x{3000}]+/u', trim(mb_convert_kana((string)$p['kana'], 'cKV', 'UTF-8')), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+                if (count($parts) >= 2) $map[implode('', $parts)] = mb_strlen($parts[0]);
+            }
+            self::$kanaSur[$storeId] = $map;
+        }
+        $flat = mb_convert_kana($n, 'c', 'UTF-8'); // カタカナ → ひらがなにそろえて比べる
+        $len = self::$kanaSur[$storeId][$flat] ?? null;
+        return $len !== null && $len < mb_strlen($n) ? mb_substr($n, 0, $len) : null;
+    }
+
     /** 患者一覧からカルテNo を探す（見つからない・同じ氏名が 2 人以上なら ''） */
     public static function cardOf(string $storeId, string $name): string
     {
@@ -43,7 +64,8 @@ final class Pii
         $card = self::cardText($cardNo);
         if ($card === '' && $n !== '') $card = self::cardText(self::cardOf($storeId, $n));
         // お名前の中の文字（「再来」など）は印として外さない（印は splitCell で分けてある）。様だけ外す
-        $sur = $n === '' ? '' : Text::surname(trim(Text::dropHonorific($n)));
+        $plain = trim(Text::dropHonorific($n));
+        $sur = $n === '' ? '' : (self::kanaSurname($storeId, $plain) ?? Text::surname($plain));
         if ($card !== '') return trim($card . ' ' . $sur);
         $no = PublicApi::resNoText($resNo);
         return trim($sur . ($no !== '' ? ' ' . $no : ''));
