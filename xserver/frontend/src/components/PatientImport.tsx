@@ -1,4 +1,4 @@
-// 店舗設定：患者一覧（診察券番号 → 氏名）の取り込み。CSV はこの画面で読み、番号・氏名・フリガナだけを送る
+// 店舗設定：患者一覧（診察券番号 → 名字）の取り込み。CSV はこの画面で読み、番号・氏名・フリガナだけを送る
 import { useEffect, useState } from 'react';
 import { parsePatientCsv } from '@/lib/patientCsv';
 

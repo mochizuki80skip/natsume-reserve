@@ -53,7 +53,7 @@ await shot('login-1.png', [p.locator('input[type=password]'), p.locator('button[
 await p.fill('input[type=password]', 'password'); await p.click('button[type=submit]'); await p.waitForURL(/admin\/day/);
 
 // 見本のデータ：患者一覧・スタッフの色と担当・WEB 予約
-await p.goto(`${B}/admin/settings`); await p.waitForSelector('text=患者一覧（診察券番号 → 氏名）');
+await p.goto(`${B}/admin/settings`); await p.waitForSelector('text=患者一覧（診察券番号 → 名字）');
 await p.locator('input[type=file]').setInputFiles(CSV); await p.waitForSelector('text=人を取り込みました');
 for (const name of ['見本 一郎', '見本 二郎', '見本 三子']) {
   const m = (await api('POST', '/api/admin/staff-members', { name, role: 'THERAPIST' }))[1].member;

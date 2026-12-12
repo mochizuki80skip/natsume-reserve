@@ -24,7 +24,7 @@ const api = async (...a) => withRealNames(a.find((x) => typeof x === 'string' &&
 
 // ---- 診察券番号 → 氏名
 const p = await login('S001', 'password');
-await p.goto(`${B}/admin/settings`); await p.waitForSelector('text=患者一覧（診察券番号 → 氏名）');
+await p.goto(`${B}/admin/settings`); await p.waitForSelector('text=患者一覧（診察券番号 → 名字）');
 await p.locator('input[type=file]').setInputFiles(CSV);
 await p.waitForSelector('text=人を取り込みました');
 ok('CSV（Shift-JIS）を取り込む：同じ番号の x・a・r の行は 1 人', (await p.textContent('body')).includes('3 人を取り込みました'));
