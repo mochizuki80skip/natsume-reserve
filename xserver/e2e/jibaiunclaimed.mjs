@@ -56,7 +56,7 @@ ok('本部：店舗ごとの人数', r.stores.find((s) => s.code === 'S001').cou
 await hq.goto(`${B}/admin/hq/jibai`); await hq.waitForLoadState('networkidle');
 const hs = hq.getByRole('region', { name: '自賠の未請求者（店舗ごと）' });
 await hs.getByRole('button', { name: /未請求 サンプル本店 1人/ }).click();
-ok('本部：店舗を押すと一覧（理由も）', (await hs.textContent()).includes('300 見本') && !(await hs.textContent()).includes('見本未請求') && (await hs.textContent()).includes('書類待ち'));
+ok('本部：店舗を押すと一覧（理由も）', (await hs.textContent()).includes('カルテNo 300') && !(await hs.textContent()).includes('見本') && (await hs.textContent()).includes('書類待ち'));
 await hs.screenshot({ path: O + 'jibai-unclaimed-hq.png' });
 ok('本部は理由を直せない（店舗が入れる）…ただし API は直せる権限のある人だけ', (await api(hq, 'PUT', '/api/admin/jibai/unclaimed', { id: r.stores[0].rows[0].id, reason: '本部メモ' }))[0] === 200);
 await api(hq, 'PUT', '/api/admin/hq/areas', { areas: [{ name: '見本エリア', stores: ['S002'] }] });

@@ -24,16 +24,16 @@ const api = async (...a) => withRealNames(a.find((x) => typeof x === 'string' &&
 const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const back = (months) => { const d = new Date(`${today}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - months); return d.toISOString().slice(0, 10); };
 const s1 = await login('S001', 'password');
-{ const id = (await api(s1, 'POST', '/api/admin/karte', { date: back(3) }))[1].row.id; await api(s1, 'PATCH', '/api/admin/karte', { id, patch: { kind: 'ACCIDENT', name: '甲野 終了', sex: '♂', age: '42', accidentDate: back(3), accidentNote: '停車中に追突された' } }); }
+{ const id = (await api(s1, 'POST', '/api/admin/karte', { date: back(3) }))[1].row.id; await api(s1, 'PATCH', '/api/admin/karte', { id, patch: { kind: 'ACCIDENT', name: '甲野 終了', karteNo: '2404', sex: '♂', age: '42', accidentDate: back(3), accidentNote: '停車中に追突された' } }); }
 
 await s1.goto(`${B}/admin/jibai`); await s1.waitForLoadState('networkidle');
 const sec = s1.getByRole('region', { name: '交通事故患者様 終了報告' });
 await sec.getByLabel('2ヶ月経過のリストから選ぶ').selectOption({ index: 1 }); await s1.waitForTimeout(800);
 const c1 = sec.getByRole('group', { name: '終了報告 1件目' });
-ok('2ヶ月経過のリストから選ぶと、氏名・年齢・事故日・事故内容が入る', (await c1.getByLabel('患者氏名').inputValue()).endsWith('甲野') && (await c1.getByLabel('年齢').inputValue()) === '40代' && (await c1.getByLabel('発生機序').inputValue()).includes('追突') && await c1.getByRole('radio', { name: '男性' }).isChecked());
+ok('2ヶ月経過のリストから選ぶと、氏名・年齢・事故日・事故内容が入る', (await c1.getByLabel('患者氏名').inputValue()) === 'カルテNo 2404' && (await c1.getByLabel('年齢').inputValue()) === '40代' && (await c1.getByLabel('発生機序').inputValue()).includes('追突') && await c1.getByRole('radio', { name: '男性' }).isChecked());
 await sec.getByRole('button', { name: '＋ 患者様を追加' }).click();
 await sec.getByRole('button', { name: /申請する（2 件）/ }).click();
-ok('未入力があると申請しない（どの件のどの欄か）', /1件目（[^）]*甲野）職業/.test(await sec.getByRole('status').textContent()), await sec.getByRole('status').textContent());
+ok('未入力があると申請しない（どの件のどの欄か）', /1件目（カルテNo 2404）職業/.test(await sec.getByRole('status').textContent()), await sec.getByRole('status').textContent());
 const fill = async (c, name) => {
   if (name) await c.getByLabel('患者氏名').fill(name);
   if (!(await c.getByRole('radio', { name: '男性' }).isChecked())) await c.getByRole('radio', { name: '女性' }).check();
@@ -68,7 +68,7 @@ ok('必須が欠けた申請はサーバーでも受けない', (await api(s1, '
 const hq = await login('', process.env.HQ_PASSWORD ?? 'hq-pass', 'HQ');
 await hq.goto(`${B}/admin/accident-ends`); await hq.waitForLoadState('networkidle');
 ok('本部：全店の終了報告（店舗名・件数）', (await hq.getByRole('group', { name: '件数' }).textContent()).includes('2 件') && (await hq.locator('table').textContent()).includes('サンプル本店'));
-await hq.getByRole('row', { name: /終了報告 (\d+ )?(見本|甲野|乙野)/ }).first().getByRole('button', { name: '詳しく' }).click();
+await hq.getByRole('row', { name: /終了報告 (カルテNo|（カルテNo未入力）|乙野)/ }).first().getByRole('button', { name: '詳しく' }).click();
 ok('詳しく：発生機序・各月の施術内容', (await hq.locator('table').textContent()).includes('むち打ち') && (await hq.locator('table').textContent()).includes('見本市の交差点'));
 await hq.getByRole('button', { name: '年ごと' }).click(); await hq.waitForTimeout(600);
 ok('年ごと：月ごとの件数も出る', (await hq.getByRole('group', { name: '件数' }).textContent()).includes(`${Number(ym.slice(5))}月 2`));

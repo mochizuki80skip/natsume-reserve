@@ -69,7 +69,7 @@ final class Jibai
             'ym' => $r['ym'],
             'patientNo' => (string)$r['patientNo'],
             // お名前は「カルテNo 姓」（フルネームは出さない。依頼者の決定：自賠請求はカルテNo で対応）
-            'patientName' => $r['patientName'] === null ? null : (isset($r['storeId']) ? Pii::label((string)$r['storeId'], (string)$r['patientName'], (string)$r['patientNo']) : Text::surname((string)$r['patientName'])),
+            'patientName' => $r['patientName'] === null ? null : Pii::karteOnly((string)$r['patientNo']), // 自賠請求はカルテNo だけ
             'days' => $r['days'] === null ? null : (int)$r['days'],
             'amount' => (int)$r['amount'],
             'source' => (string)$r['source'],

@@ -331,7 +331,7 @@ function accidents_rows(string $ym): array
         $r['visitDates'] = $hist[$r['id']]['dates'] ?? [];
         $r['monthly'] = $hist[$r['id']]['monthly'] ?? [];
         $r['canEdit'] = Auth::canEditAccident($s, $stores[$r['storeId']]);
-        $r['name'] = Pii::label((string)$r['storeId'], (string)$r['name'], (string)$r['karteNo']); // 「カルテNo 姓」
+        $r['name'] = Pii::karteOnly((string)$r['karteNo']); // 新自・新三はカルテNo だけ
         unset($r['storeId'], $r['karteNo0']);
     }
     unset($r);
@@ -412,7 +412,7 @@ function accidents_two_months(): never
         foreach ($v as $x) if (!empty($x['d']) && $x['d'] > $last) $last = $x['d'];
         $rows[] = [
             'id' => $k['id'], 'store' => $st['code'], 'storeName' => $st['name'], 'area' => $areaOf[$st['code']] ?? '',
-            'date' => $k['date'], 'kind' => $k['kind'], 'karteNo' => (string)$k['karteNo'], 'name' => Pii::label((string)$k['storeId'], (string)$k['name'], (string)$k['karteNo']) /* 「カルテNo 姓」 */,
+            'date' => $k['date'], 'kind' => $k['kind'], 'karteNo' => (string)$k['karteNo'], 'name' => Pii::karteOnly((string)$k['karteNo']) /* 新自・新三はカルテNo だけ */,
             'trig' => (string)$k['trig'], 'trigDetail' => (string)$k['trigDetail'], 'staff' => (string)$k['staff'],
             'lastVisit' => $last, 'status' => (string)$k['accidentStatus'], 'canEdit' => Auth::canEditAccident($s, $st),
         ];

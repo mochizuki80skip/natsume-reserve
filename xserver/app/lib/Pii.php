@@ -57,6 +57,13 @@ final class Pii
         return preg_match('/^0*(\d+)([a-z]?)$/i', $c, $m) ? ($m[1] === '' ? '0' : $m[1]) . $m[2] : $c;
     }
 
+    /** 新自・新三・自賠請求の患者様：カルテNo だけ（依頼者の決定 2026-12-12）。無ければ「カルテNo未入力」 */
+    public static function karteOnly(?string $karteNo): string
+    {
+        $c = self::cardText($karteNo);
+        return $c !== '' ? 'カルテNo ' . $c : '（カルテNo未入力）';
+    }
+
     /** 患者様のお名前 → 「カルテNo 姓」「姓 W-予約番号」「姓」 */
     public static function label(string $storeId, ?string $name, ?string $cardNo = null, ?string $resNo = null): string
     {

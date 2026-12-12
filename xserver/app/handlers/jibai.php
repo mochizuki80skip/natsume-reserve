@@ -69,7 +69,7 @@ function jibai_claims_put(): never
                 $old = Db::one('SELECT * FROM jibai_claim WHERE id = ? AND storeId = ? AND ym = ?', [$id, $sid, $ym]);
                 if (!$old) throw new HttpError(404, '明細が見つかりません（他の端末で削除された可能性があります）');
                 // 画面のお名前は「カルテNo 姓」。そのまま送られてきたら、元のお名前のまま
-                if ($old['patientName'] !== null && $patientName === Pii::label($sid, (string)$old['patientName'], (string)$old['patientNo'])) $patientName = (string)$old['patientName'];
+                if ($old['patientName'] !== null && ($patientName === Pii::karteOnly((string)$old['patientNo']) || $patientName === Pii::label($sid, (string)$old['patientName'], (string)$old['patientNo']))) $patientName = (string)$old['patientName'];
                 if ($old['verifiedAmount'] !== null && !$isHq && (int)$old['amount'] !== $amount) throw new HttpError(409, '経理確認済みの明細の金額は店舗では変更できません');
                 Db::exec('UPDATE jibai_claim SET patientNo = ?, patientName = ?, days = ?, amount = ?, invoiceYm = ? WHERE id = ?', [$patientNo, $patientName === '' ? null : $patientName, $days, $amount, $invoiceYm, $id]);
                 if ((int)$old['amount'] !== $amount || (string)$old['patientNo'] !== $patientNo || ($old['days'] === null ? null : (int)$old['days']) !== $days) {
@@ -336,7 +336,7 @@ function jibai_unclaimed_rows(array $storeIds): array
     foreach (Db::all("SELECT id, storeId, date, karteNo, name, staff, unclaimedReason, unclaimedExcluded FROM karte WHERE kind = 'ACCIDENT' AND date >= ? AND date < ? AND storeId IN (" . Db::inList($storeIds) . ') ORDER BY date ASC', array_merge([$start . '-01', $thisMonth], $storeIds)) as $k) {
         $key = Churn::cardKey($k['karteNo']);
         if ($key !== '' && isset($claimed[$k['storeId']][$key])) continue;
-        $out[$k['storeId']][] = ['id' => $k['id'], 'date' => $k['date'], 'karteNo' => (string)$k['karteNo'], 'name' => Pii::label((string)$k['storeId'], (string)$k['name'], (string)$k['karteNo']), 'staff' => (string)$k['staff'],
+        $out[$k['storeId']][] = ['id' => $k['id'], 'date' => $k['date'], 'karteNo' => (string)$k['karteNo'], 'name' => Pii::karteOnly((string)$k['karteNo']), // 自賠はカルテNo だけ 'staff' => (string)$k['staff'],
             'reason' => (string)$k['unclaimedReason'], 'excluded' => (bool)(int)$k['unclaimedExcluded'], 'noKarteNo' => $key === ''];
     }
     return [$out, $start];
