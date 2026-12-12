@@ -772,9 +772,10 @@ function adm_log_rows(array $store, array $f, int $take): array
     if ($f['status'] !== '') { $sql .= ' AND status = ?'; $params[] = $f['status']; }
     if ($f['q'] !== '') {
         $digits = preg_replace('/[^\d+]/', '', $f['q']);
-        $sql .= ' AND (name LIKE ? OR phone LIKE ? OR cardNo LIKE ? OR resNo = ?)';
+        // 電話番号は下 4 桁がぴったり合うものだけ（数字を 1 桁ずつ変えて探し、全部の番号を割り出せないように）
+        $sql .= ' AND (name LIKE ? OR RIGHT(phone, 4) = ? OR cardNo LIKE ? OR resNo = ?)';
         $params[] = '%' . $f['q'] . '%';
-        $params[] = '%' . ($digits !== '' ? $digits : $f['q']) . '%';
+        $params[] = strlen($digits) === 4 ? $digits : '-';
         $params[] = '%' . $f['q'] . '%';
         $params[] = preg_match('/^w-?(\d{4,5})$/i', $f['q'], $wm) ? $wm[1] : '-'; // 予約番号（W-4821）
     }

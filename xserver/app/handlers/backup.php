@@ -56,6 +56,7 @@ function bk_put(): never
 function bk_run(): never
 {
     Auth::requireHq();
+    Http::requireSameOrigin(); // ほかのサイトから送らせないように
     if (!RateLimit::allow('backup-run', 10, 60 * 60)) Http::error('短い時間に何度も送ろうとしています。しばらくしてからお試しください', 429);
     $r = Backup::run();
     Http::json(['result' => $r, 'status' => Backup::status()]);
