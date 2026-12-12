@@ -35,7 +35,7 @@ final class Migrate
   KEY `idx_ticket_created` (`createdAt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
 
-    private const VERSION = 84;
+    private const VERSION = 85;
     /** バックアップの設定と、最後の結果（global_setting） */
     public const BACKUP_COLS = [
         'backupEmail' => "VARCHAR(200) NOT NULL DEFAULT ''",
@@ -627,6 +627,16 @@ SQL);
             if ($ver < 84) {
                 // 同じ時間のままベッドだけを動かした記録は、予約変更に数えない（今までに数えてしまった分を外す）
                 if (self::hasTable($pdo, 'cancel_log')) $pdo->exec("DELETE FROM `cancel_log` WHERE kind = 'CHANGE' AND listed = 0 AND nextDate = date AND nextTime = time");
+            }
+            if ($ver < 85 && self::hasTable($pdo, 'patient_card')) {
+                // 患者一覧のフルネームを消す：カルテNo＋名字（同じ名字が 2 人以上なら名前の頭文字も）だけにする（依頼者の決定 2026-12-12）
+                $up = $pdo->prepare('UPDATE patient_card SET name = ?, kana = ? WHERE storeId = ? AND cardNo = ?');
+                foreach ($pdo->query('SELECT DISTINCT storeId FROM patient_card')->fetchAll(PDO::FETCH_COLUMN) as $sid) {
+                    $st = $pdo->prepare('SELECT cardNo, name, kana FROM patient_card WHERE storeId = ?');
+                    $st->execute([$sid]);
+                    $rows = array_map(fn($r) => [(string)$r['cardNo'], (string)$r['name'], (string)$r['kana']], $st->fetchAll(PDO::FETCH_ASSOC));
+                    foreach (PatientList::reduce($rows) as [$no, $name, $kana]) $up->execute([$name, $kana, $sid, $no]);
+                }
             }
             $st = $pdo->prepare("REPLACE INTO app_meta (k, v) VALUES ('schema', ?)");
             $st->execute([self::VERSION]);

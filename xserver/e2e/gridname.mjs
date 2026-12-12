@@ -26,19 +26,19 @@ const type = async (k, v) => { await input(k).click(); await p.keyboard.type(v);
 
 // 1) フルネームを打つ → 保存すると「姓」の表示に。データベースはフルネーム
 await type('540:1', '見本 太郎（初診）');
-ok('窓口でフルネームを入れても、保存すると予約表は姓だけ', (await input('540:1').inputValue()) === '見本（初診）', await input('540:1').inputValue());
+ok('窓口でフルネームを入れても、保存すると予約表は姓だけ（名字が同じでも患者一覧のカルテNo は付けない）', (await input('540:1').inputValue()) === '見本（初診）', await input('540:1').inputValue());
 ok('データベースにはフルネーム（数え方は今までどおり）', dbText(540, 1) === '見本 太郎（初診）');
-// 2) カルテNo を打つ → 「1600 見本」（フルネームは出さない）。データベースは患者一覧のフルネーム・カルテNo
+// 2) カルテNo を打つ → 「1600 見本」。データベースは患者一覧の名字・カルテNo
 await input('600:2').click(); await p.keyboard.type('１６００'); await p.waitForTimeout(700); await p.keyboard.press('Enter'); await p.waitForTimeout(1200);
 const v2 = await input('600:2').inputValue();
 ok('カルテNo（全角でも）を入れると「カルテNo 姓」（フルネームは出ない）', v2 === '1600 見本' && !(await p.locator('#grid').innerText()).includes('見本 花子'), v2);
-ok('データベースは患者一覧のフルネームとカルテNo', dbText(600, 2) === '見本 花子' && sql(`SELECT cardNo FROM cell WHERE storeId='${sid}' AND date='${D}' AND time=600 AND bed=2`) === '1600', dbText(600, 2));
+ok('データベースは患者一覧の名字とカルテNo（患者一覧にフルネームは無い）', dbText(600, 2) === '見本' && sql(`SELECT cardNo FROM cell WHERE storeId='${sid}' AND date='${D}' AND time=600 AND bed=2`) === '1600', dbText(600, 2));
 // 3) 画面の文字に書き足す → フルネームのまま書き足される
 await input('600:2').click(); await p.keyboard.press('End'); await p.keyboard.type('様6'); await p.keyboard.press('Enter'); await p.waitForTimeout(1200);
-ok('書き足すとフルネームのまま（同じ人）', dbText(600, 2) === '見本 花子様6' && (await input('600:2').inputValue()) === '1600 見本様6', `${dbText(600, 2)} / ${await input('600:2').inputValue()}`);
+ok('書き足すと同じ人のまま', dbText(600, 2) === '見本様6' && (await input('600:2').inputValue()) === '1600 見本様6', `${dbText(600, 2)} / ${await input('600:2').inputValue()}`);
 // 4) 元に戻す（書き足す前へ）
 await p.getByRole('button', { name: /^↶ 元に戻す（/ }).click(); await p.waitForTimeout(1500);
-ok('元に戻すと書き足す前に（フルネームは消えない）', dbText(600, 2) === '見本 花子' && (await input('600:2').inputValue()) === '1600 見本', `${dbText(600, 2)} / ${await input('600:2').inputValue()}`);
+ok('元に戻すと書き足す前に', dbText(600, 2) === '見本' && (await input('600:2').inputValue()) === '1600 見本', `${dbText(600, 2)} / ${await input('600:2').inputValue()}`);
 // 5) 同じお名前を別の時間に入れる → お知らせ（姓が同じでも別の方は知らせない）
 await type('660:3', '見本 次郎');
 ok('同じ姓の別の方は知らせない', dialogs.length === 0, dialogs.join(' / '));

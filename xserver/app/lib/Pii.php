@@ -10,7 +10,6 @@ declare(strict_types=1);
 final class Pii
 {
     /** 店舗ごとの「詰めた氏名 → カルテNo」（患者一覧から。同じ氏名が 2 人以上いるときは使わない） */
-    private static array $cards = [];
 
     /** 店舗ごとの「詰めたフリガナ（ひらがな） → 名字の読みの文字数」（患者一覧から） */
     private static array $kanaSur = [];
@@ -21,32 +20,17 @@ final class Pii
         $n = trim($name);
         if (!preg_match('/^[ぁ-んァ-ヶー]+$/u', $n)) return null;
         if (!isset(self::$kanaSur[$storeId])) {
-            $map = [];
-            foreach (Db::all("SELECT kana FROM patient_card WHERE storeId = ? AND kana <> ''", [$storeId]) as $p) {
-                $parts = preg_split('/[\s\x{3000}]+/u', trim(mb_convert_kana((string)$p['kana'], 'cKV', 'UTF-8')), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-                if (count($parts) >= 2) $map[implode('', $parts)] = mb_strlen($parts[0]);
-            }
-            self::$kanaSur[$storeId] = $map;
+            // 患者一覧のフリガナは「名字（＋名前の頭文字）」だけ（「モチヅキ」「モチヅキ タ」）
+            self::$kanaSur[$storeId] = array_values(array_filter(array_map(fn($p) => trim(mb_convert_kana((string)$p['kana'], 'KVC', 'UTF-8')), Db::all("SELECT kana FROM patient_card WHERE storeId = ? AND kana <> ''", [$storeId]))));
         }
-        $flat = mb_convert_kana($n, 'c', 'UTF-8'); // カタカナ → ひらがなにそろえて比べる
-        $len = self::$kanaSur[$storeId][$flat] ?? null;
-        return $len !== null && $len < mb_strlen($n) ? mb_substr($n, 0, $len) : null;
-    }
-
-    /** 患者一覧からカルテNo を探す（見つからない・同じ氏名が 2 人以上なら ''） */
-    public static function cardOf(string $storeId, string $name): string
-    {
-        $flat = Text::normalizeName(Karte::karteName($name));
-        if ($flat === '') return '';
-        if (!isset(self::$cards[$storeId])) {
-            $map = [];
-            foreach (Db::all('SELECT cardNo, name FROM patient_card WHERE storeId = ?', [$storeId]) as $p) {
-                $k = Text::normalizeName(Karte::karteName((string)$p['name']));
-                $map[$k] = isset($map[$k]) && $map[$k] !== (string)$p['cardNo'] ? '' : (string)$p['cardNo'];
-            }
-            self::$cards[$storeId] = $map;
+        $kk = mb_convert_kana($n, 'KVC', 'UTF-8'); // カタカナにそろえて比べる
+        $best = null;
+        foreach (self::$kanaSur[$storeId] as $short) {
+            if (!PatientList::matches($short, $kk)) continue;
+            $sl = mb_strlen(explode(' ', $short)[0]);
+            if ($sl < mb_strlen($n) && ($best === null || $sl > $best)) $best = $sl;
         }
-        return self::$cards[$storeId][$flat] ?? '';
+        return $best !== null ? mb_substr($n, 0, $best) : null;
     }
 
     /** カルテNo の見せ方（頭の 0 は外す。数字でなければそのまま） */
@@ -69,7 +53,7 @@ final class Pii
     {
         $n = trim((string)$name);
         $card = self::cardText($cardNo);
-        if ($card === '' && $n !== '') $card = self::cardText(self::cardOf($storeId, $n));
+        // 患者一覧は名字だけなので、お名前からカルテNo は推測しない（別の方に付けてしまうため）。カルテNo は入力されたものだけ
         // お名前の中の文字（「再来」など）は印として外さない（印は splitCell で分けてある）。様だけ外す
         $plain = trim(Text::dropHonorific($n));
         $sur = $n === '' ? '' : (self::kanaSurname($storeId, $plain) ?? Text::surname($plain));

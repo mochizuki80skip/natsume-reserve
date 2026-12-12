@@ -85,6 +85,7 @@ function pub_reserve(array $p): never
     if ($kind === 'RETURN' && $cardNo === '') Http::error('診察券番号を入力してください', 400); // 再来は無くても可
     $phone = Text::normalizeJpPhone($phoneRaw);
     if (!$phone) Http::error('電話番号の形式が正しくありません', 400);
+    if (PublicApi::phoneDailyFull($phone)) Http::error(PublicApi::phoneDailyMessage($store), 429);
 
     $today = Time::nowJst()['date'];
     $day = Settings::dayRow(Db::one('SELECT * FROM day_status WHERE storeId = ? AND date = ?', [$store['id'], $date]));
@@ -146,7 +147,8 @@ function pub_reserve(array $p): never
         . '予約番号：' . PublicApi::resNoText($result['resNo']) . "（受付でお伝えください）\n"
         . "ご予約の確認：{$viewUrl}\n"
         . "変更・キャンセルはお電話（{$store['phone']}）へお願いします。";
-    $smsStatus = Sms::send($phone, $smsBody);
+    // 1 店舗 1 日の上限を超えたら送らない（予約は取れている。本部の画面に知らせる）
+    $smsStatus = PublicApi::smsDailyFull((string)$store['id']) ? 'LIMIT' : Sms::send($phone, $smsBody);
     Db::exec('UPDATE reservation SET smsStatus = ? WHERE id = ?', [$smsStatus, $result['id']]);
     if (!empty($store['notifyPhone'])) {
         $to = Text::normalizeJpPhone($store['notifyPhone']);
@@ -183,6 +185,7 @@ function pub_reserve_group(array $p): never
     // 確認だけ（dryRun）のときは、電話番号・お名前は使わない（ほかの方の予約があるかを調べられないように。空きだけを見る）
     $phone = $dry ? '' : Text::normalizeJpPhone($phoneRaw);
     if (!$dry && !$phone) Http::error('電話番号の形式が正しくありません', 400);
+    if (!$dry && PublicApi::phoneDailyFull($phone)) Http::error(PublicApi::phoneDailyMessage($store), 429); // ご家族一緒の予約は 1 件と数える
     $viaCard = ($b['via'] ?? '') === 'card';
     $refCode = is_string($b['ref'] ?? null) && preg_match('/^[a-z0-9]{4,16}$/', $b['ref']) && Db::one('SELECT id FROM referral WHERE code = ? AND active = 1', [$b['ref']]) ? $b['ref'] : null;
     $entry = Campaign::entryOf($viaCard ? 'card' : null, $refCode, is_string($b['c'] ?? null) ? $b['c'] : null);

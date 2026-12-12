@@ -340,6 +340,7 @@ export default function BookingApp({ store, smsEnabled, via, refCode, closures =
           {done.campaign && <div className="mt-3"><CampaignBox c={done.campaign} compact /></div>}
           {done.smsStatus === 'SENT'
             ? <p className="mt-3 text-sm">確認のSMSをお送りしました。</p>
+            : done.smsStatus === 'LIMIT' ? <p className="mt-3 text-sm text-slate-600">ただいま確認のSMSをお送りできません。この画面を保存（スクリーンショット）しておいてください。</p>
             : !done.token && <p className="mt-3 text-sm text-slate-600">この画面を保存（スクリーンショット）しておいてください。</p>}
           <ul className="mt-4 space-y-2 rounded-lg border border-brand bg-brand-light px-4 py-3 text-sm leading-relaxed text-brand-dark">
             <li><b>お支払いは現金のみ</b>となります。</li>

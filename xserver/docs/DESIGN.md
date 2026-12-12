@@ -300,6 +300,7 @@ xserver/
 - チェック：区分・名前（「様」を除く、40 文字まで）・日本の電話番号・通院中は診察券番号が必須・紹介コード。
 - 公開中か、予約できる日数内か（違えば 409）。
 - `GET_LOCK('reserve:店舗:日付')` とトランザクションの中で：同じ日に同じ電話と名前の予約が無いか → 先の予約が `maxActiveBookings`（既定 4）件以下か → もう一度空きを計算して ○ か → いちばん若いベッドに `reservation` とセルを入れる。
+- いたずら対策：同じ電話番号の WEB 予約はその日に予約した件数で 1 日 5 件まで（全店舗・ご家族一緒は 1 件。`PublicApi::PHONE_DAILY_MAX`、超えたら 429）。お客様への確認 SMS は 1 店舗 1 日 50 通まで（`SMS_DAILY_MAX`。超えたら送らず `smsStatus = 'LIMIT'`、本部の `/api/admin/me` の `smsLimitStores` で知らせる）。
 - その後 SMS（Twilio を設定したときだけ）で確認ページ `/r/{token}` を送る。
 
 ---
@@ -356,7 +357,7 @@ xserver/
 | `slot_block`・`kind_block`・`block_suggest` | ブロック・新規／再来の受付停止・提案 |
 | `special_day` | 特別営業日 |
 | `cancel_log`・`cell_log` | キャンセル名簿・取り消し用の記録 |
-| `patient_card` | 診察券番号と氏名（レセコンから取り込み） |
+| `patient_card` | 診察券番号と名字（レセコンから取り込み。フルネームは残さず、同じ名字が 2 人以上なら名前の頭文字も） |
 | `referral` | 紹介元・媒体の QR |
 | `campaign` | 経路別キャンペーン（route = card／ref:コード。内容・保険の目安を出すか・はじめに選ぶ区分・期間・店舗・店舗向けメモ）。予約したときの内容は reservation.campaign（JSON）に残し、店舗向けメモは患者様に返さない |
 | `karte`・`karte_option` | 新患継続率の行（事故日・事故内容・通知日時を含む）と選択肢 |

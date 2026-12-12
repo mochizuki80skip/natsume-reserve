@@ -331,6 +331,7 @@ CREATE TABLE IF NOT EXISTS `cell_log` (
   CONSTRAINT `fk_cell_log_store` FOREIGN KEY (`storeId`) REFERENCES `store` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 患者一覧（レセコンから取り込み）。フルネームは残さず、name / kana は「名字」か、同じ名字が 2 人以上なら「名字 名前の頭文字」だけ（PatientList::reduce）
 CREATE TABLE IF NOT EXISTS `patient_card` (
   `storeId` VARCHAR(32) NOT NULL,
   `cardNo` VARCHAR(12) NOT NULL,

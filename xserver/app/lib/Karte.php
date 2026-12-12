@@ -117,13 +117,19 @@ final class Karte
         return 2;
     }
 
-    /** 名字の文字数を、店舗の患者一覧（レセコンの氏名は「姓 名」）から探す。見つからなければ null */
+    /** 名字の文字数を、店舗の患者一覧（「名字」または「名字 頭文字」）から探す。見つからなければ null */
     public static function surnameLenFromCards(string $storeId, string $name): ?int
     {
         $flat = self::karteName($name);
         if ($flat === '') return null;
-        $r = Db::one("SELECT name FROM patient_card WHERE storeId = ? AND REPLACE(REPLACE(name, ' ', ''), '　', '') = ? AND (name LIKE '% %' OR name LIKE '%　%') LIMIT 1", [$storeId, $flat]);
-        return $r ? self::surnameLenOf((string)$r['name']) : null;
+        // 患者一覧は「名字（＋名前の頭文字）」だけ。当たる名字が 1 つに決まるときだけ使う
+        $lens = [];
+        foreach (Db::all("SELECT name FROM patient_card WHERE storeId = ? AND name <> ''", [$storeId]) as $r) {
+            $short = trim((string)$r['name']);
+            $sur = explode(' ', $short)[0];
+            if (mb_strlen($sur) < mb_strlen($flat) && PatientList::matches($short, $flat)) $lens[mb_strlen($sur)] = true;
+        }
+        return count($lens) === 1 ? (int)array_key_first($lens) : null;
     }
 
     public static function nameOfText(string $text): string

@@ -33,7 +33,7 @@ export default function FindDialog({ onClose }: { onClose: () => void }) {
           <input value={q} onChange={(e) => setQ(e.target.value)} autoFocus placeholder="カルテNo・予約番号（W-1234）・氏名" aria-label="氏名または診察券番号" className="min-w-0 flex-1 rounded border px-2 py-1.5" />
           <button type="submit" disabled={busy} className="rounded bg-brand px-4 py-1.5 font-bold text-white disabled:opacity-50">{busy ? '探しています…' : '探す'}</button>
         </form>
-        <p className="mt-1 text-xs text-slate-500">この店舗の 30 日前〜1 年先の予約を探します（WEB 予約・電話予約・予約表に入れた名前）。診察券番号は、店舗設定で取り込んだ患者一覧で氏名に直して探します。</p>
+        <p className="mt-1 text-xs text-slate-500">この店舗の 30 日前〜1 年先の予約を探します（WEB 予約・電話予約・予約表に入れた名前）。診察券番号は、その番号を入れた予約と、患者一覧の名字（同じ名字の方が多いときは頭文字も）で探します（名字が同じ別の方も出ることがあります）。</p>
         {res && (
           <div className="mt-3 min-h-0 overflow-auto">
             {isNo && <p className="mb-2 text-xs text-slate-600">診察券番号 {res.q} → {res.names.length ? <b>{res.names.join('・')}</b> : '患者一覧にありません（WEB 予約に書かれた番号だけで探しました）'}</p>}

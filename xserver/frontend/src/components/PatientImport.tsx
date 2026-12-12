@@ -31,10 +31,11 @@ export default function PatientImport() {
 
   return (
     <section className="rounded border bg-white p-4 text-sm">
-      <h2 className="font-bold">患者一覧（診察券番号 → 氏名）</h2>
+      <h2 className="font-bold">患者一覧（診察券番号 → 名字）</h2>
       <p className="mt-1 text-xs text-slate-600">
         レセコンから出した患者一覧の CSV を選ぶと取り込みます（この店舗の分だけ。前の一覧は置き換わります）。
         使うのは診察券番号・氏名・フリガナだけで、住所・電話番号・生年月日などはこのパソコンの中で読み捨て、システムには送りません。
+        システムに残すのは<b>診察券番号と名字</b>だけです（同じ名字の方が 2 人以上いるときは名前の頭文字も。例：見本 花）。フルネームは残しません。
         新しい患者様が増えるので、週 1 回など定期的に取り込み直してください。
       </p>
       <p className="mt-2">今の一覧：<b>{info ? `${info.count} 人` : '…'}</b>{info?.importedAt && <span className="ml-2 text-xs text-slate-500">（{info.importedAt.slice(0, 16)} に取り込み）</span>}</p>

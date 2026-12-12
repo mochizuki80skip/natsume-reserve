@@ -44,7 +44,7 @@ cell(`${prevYm}-09`, '見本 五郎様6', 1, 690);
 sql(`INSERT INTO churn (id, storeId, churnDate, patientKey, lastVisit, cardNo, name, source, edited, reason) VALUES ('cfold5', '${sid}', '${ym}-09', 'n:見本五郎様6', '${prevYm}-09', '', '見本 五郎様6', 'auto', 1, '見本の理由')`);
 // 八郎：離反の日の当日に来院 → 離反のまま（再来として出す）
 cell(`${prevYm}-14`, '見本 八郎', 1, 780); cell(`${ym}-14`, '見本 八郎', 1, 780); cell(`${ym}-21`, '見本 八郎', 1, 780);
-// 九子：患者一覧（フリガナ）で、ひらがなで書いた来院も同じ番号の方につながる
+// 九子：患者一覧は名字だけ（フルネームは残さない）。お名前だけの来院を、名字が同じというだけで患者一覧の番号にはつながない
 await api('POST', '/api/admin/patients', { rows: [{ no: '009501', name: '見本 九子', kana: 'ミホン キュウコ' }] });
 cell(`${prevYm}-06`, '見本 九子', 1, 810); cell(`${prevYm}-16`, 'みほん きゅうこ', 1, 810);
 
@@ -67,7 +67,8 @@ ok('予約どおり来院したら外したまま', d.booked.some((r) => real(r)
 const hachi = d.rows.find((r) => real(r).includes('八郎'));
 ok('離反の日の当日に来院した方は離反のまま（あとの来院は再来）', !!hachi && hachi.after?.returnedAt === `${ym}-14`, JSON.stringify(hachi?.after));
 const kyu = d.rows.filter((r) => r.cardNo === '9501');
-ok('患者一覧のフリガナで、ひらがなの来院も同じ番号につながる（1 人・最後の来院から）', kyu.length === 1 && kyu[0].lastVisit === `${prevYm}-16`, JSON.stringify(d.rows.filter((r) => /九子|きゅうこ/.test(real(r))).map((r) => [r.name, r.cardNo, r.lastVisit])));
+ok('患者一覧は名字だけ（フルネーム・フルのフリガナは残らない）', sql(`SELECT CONCAT(name, '/', kana) FROM patient_card WHERE storeId='${sid}' AND cardNo='9501'`) === '見本/ミホン', sql(`SELECT CONCAT(name, '/', kana) FROM patient_card WHERE storeId='${sid}' AND cardNo='9501'`));
+ok('名字が同じだけでは患者一覧の番号につながない（別の方をまとめない）', kyu.length === 0, JSON.stringify(d.rows.filter((r) => /九子|きゅうこ/.test(real(r))).map((r) => [r.name, r.cardNo, r.lastVisit])));
 const before = d.stats.count;
 
 // 画面

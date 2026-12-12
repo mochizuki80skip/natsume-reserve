@@ -146,6 +146,11 @@ export default function AdminLayout() {
           ⚠ 2 日以上、バックアップが送れていません。<a href="/admin/hq#backup" className="underline">本部の設定の「バックアップ」</a>で確かめてください。
         </p>
       )}
+      {hq && !!me.smsLimitStores?.length && (
+        <p className="no-print border-b border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-bold text-amber-900" role="alert" aria-label="SMSの上限">
+          ⚠ 今日、WEB予約の確認SMSが 1 日の上限（1 店舗 50 通）に達したため、送らなかった予約があります：{me.smsLimitStores.join('・')}。いたずらの予約でないか、予約表で確かめてください（予約そのものは取れています）。
+        </p>
+      )}
       <UpdateBanner role={me.session.role} />
       <WhatsNew role={me.session.role} />
       <JibaiAlertDialog alert={me.jibaiAlert} role={me.session.role} today={me.today} />

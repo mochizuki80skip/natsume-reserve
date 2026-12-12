@@ -38,6 +38,40 @@ final class PublicApi
     }
 
     /** 予約番号の見せ方（W-1234）。番号がなければ空 */
+    /** 同じ電話番号から 1 日に取れる WEB 予約の件数（全店舗・予約した日で数える。ご家族一緒の予約は 1 件）。いたずら・大量の予約を防ぐ（依頼者の決定 2026-12-12） */
+    public const PHONE_DAILY_MAX = 5;
+    /** 1 店舗が 1 日にお客様へ送る SMS の上限（いたずらで SMS の料金がかさまないように） */
+    public const SMS_DAILY_MAX = 50;
+
+    /** この電話番号で、今日すでに WEB 予約を上限まで取っているか */
+    public static function phoneDailyFull(string $phone): bool
+    {
+        if ($phone === '') return false;
+        $today = Time::nowJst()['date'];
+        $n = (int)(Db::one("SELECT COUNT(*) AS n FROM reservation WHERE phone = ? AND createdAt >= ? AND createdAt < ? AND (groupId IS NULL OR groupId = id)", [$phone, $today . ' 00:00:00', Time::addDays($today, 1) . ' 00:00:00'])['n'] ?? 0);
+        return $n >= self::PHONE_DAILY_MAX;
+    }
+
+    /** この店舗が今日、お客様への SMS を上限まで送ったか */
+    public static function smsDailyFull(string $storeId): bool
+    {
+        $today = Time::nowJst()['date'];
+        $n = (int)(Db::one("SELECT COUNT(*) AS n FROM reservation WHERE storeId = ? AND createdAt >= ? AND createdAt < ? AND smsStatus IN ('SENT', 'FAILED')", [$storeId, $today . ' 00:00:00', Time::addDays($today, 1) . ' 00:00:00'])['n'] ?? 0);
+        return $n >= self::SMS_DAILY_MAX;
+    }
+
+    /** 本部向け：今日、SMS の上限に達した店舗の名前 */
+    public static function smsLimitStores(): array
+    {
+        $today = Time::nowJst()['date'];
+        return array_map(fn($r) => (string)$r['name'], Db::all("SELECT DISTINCT s.name FROM reservation r JOIN store s ON s.id = r.storeId WHERE r.createdAt >= ? AND r.smsStatus = 'LIMIT' ORDER BY s.name", [$today . ' 00:00:00']));
+    }
+
+    public static function phoneDailyMessage(array $store): string
+    {
+        return '同じ電話番号からの WEB でのご予約は、1 日 ' . self::PHONE_DAILY_MAX . ' 件までです。続けてのご予約は、お電話（' . $store['phone'] . '）で承ります。';
+    }
+
     public static function resNoText(?string $no): string
     {
         return $no ? 'W-' . $no : '';

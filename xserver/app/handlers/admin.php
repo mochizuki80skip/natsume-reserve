@@ -97,6 +97,8 @@ function adm_me(): never
         'accessAlerts' => $s['role'] === 'hq' ? AccessLog::recentAlerts() : 0,
         // 本部：バックアップを設定しているのに、2 日以上送れていない
         'backupStale' => $s['role'] === 'hq' && (fn($b) => ($b['email'] !== '' || $b['hasKey']) && $b['stale'])(Backup::status()),
+        // 本部：今日、お客様への SMS が 1 日の上限に達して送らなかった店舗
+        'smsLimitStores' => $s['role'] === 'hq' ? PublicApi::smsLimitStores() : [],
         'smsEnabled' => Sms::enabled(),
         // 新自（交通事故）の事故日・事故内容の未入力（メニューの「新患継続率」に赤い数字で出す）
         'accidentMissing' => $store && !(int)($store['jibaiOnly'] ?? 0) ? Karte::accidentMissing($store['id']) : 0,
@@ -1510,6 +1512,8 @@ function adm_patients_post(): never
         $list[] = [$no, mb_substr($name, 0, 40), mb_substr(trim((string)($r['kana'] ?? '')), 0, 60)];
     }
     if (!$list) Http::error('診察券番号と氏名が読み取れませんでした。レセコンから出した CSV を選んでください。', 400);
+    // フルネームは残さない：カルテNo＋名字（同じ名字が 2 人以上なら名前の頭文字も）だけ（依頼者の決定）
+    $list = PatientList::reduce($list);
     Db::transaction(function () use ($sid, $list) {
         Db::exec('DELETE FROM patient_card WHERE storeId = ?', [$sid]);
         foreach (array_chunk($list, 500) as $chunk) {
